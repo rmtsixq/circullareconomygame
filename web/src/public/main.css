@@ -889,12 +889,12 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
-  background: #1b2a41 url('/images/welcome-screen.jpg') center / cover no-repeat;
+  background: #1b2a41 url('/images/welcome-town.webp') center / cover no-repeat;
 }
 
 @media (max-width: 800px) {
   .welcome-screen {
-    background-image: url('/images/welcome-screen-small.webp');
+    background-image: url('/images/welcome-town-tall.webp');
   }
 }
 
@@ -2996,4 +2996,16 @@ img.welcome-logo { width: 120px; height: 120px; display: block; margin: -70px au
 :is(.floating-panel, .sheet, #info-content) :is(li, ol, ul) { color: var(--ink) !important; }
 @media (max-width: 480px) {
   .floating-panel { width: auto !important; max-width: none !important; left: 8px !important; right: 8px !important; box-sizing: border-box; }
+}
+
+/* Welcome: hand-painted town in the same style as the game icons */
+.welcome-screen {
+  background: #9fd8f2 url('/images/welcome-town.webp') center bottom / cover no-repeat !important;
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  .welcome-screen { background-image: url('/images/welcome-town-tall.webp') !important; }
+}
+/* Keep the town visible: the menu card sits in the sky */
+@media (min-height: 640px) {
+  .welcome-screen { align-items: flex-start !important; padding-top: max(6vh, calc(16px + var(--safe-top))) !important; }
 }
