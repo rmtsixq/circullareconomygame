@@ -1,288 +1,233 @@
 /**
  * Scoring System - Circular World
- * 5 City Indices: Refah (Well-being), Eğitim (Education), Sağlık (Health), 
- * Sürdürülebilirlik (Sustainability), Yönetim Puanı (Management Score)
- * 
- * Each score is 0-100 (except Yönetim which is cumulative).
- * Scores are recalculated every simulation tick from city state.
+ * City indices (0-100): Wellbeing, Education, Health, Sustainability.
+ * Management score is cumulative.
+ *
+ * Targets are recalculated every simulation tick from the city state and the
+ * displayed scores move smoothly towards them. `breakdown` explains every score
+ * so the UI can show the player what raises or lowers it.
  */
+
+const INDICES = ['wellbeing', 'education', 'health', 'sustainability'];
+
+/** Base value of every index for an empty city */
+const BASE = { wellbeing: 40, education: 20, health: 65, sustainability: 5 };
+
+/**
+ * Contribution per building: [base, perLevel].
+ * Positive values only count while the building is working
+ * (built, powered, connected). Negative values always count.
+ */
+const CONTRIBUTIONS = {
+  'residential': { wellbeing: [3, 1] },
+  'commercial': { wellbeing: [3, 1], education: [1, 0] },
+  'park': { wellbeing: [4, 0], health: [2, 0], sustainability: [1.5, 0] },
+  'school': { education: [12, 4], wellbeing: [2, 0] },
+  'hospital': { health: [12, 5], wellbeing: [2, 0] },
+  'awareness-center': { education: [6, 3], sustainability: [3, 1.5] },
+  'farming': { wellbeing: [1, 0.5], health: [1, 0.5], sustainability: [2, 1] },
+  'textile-factory': { wellbeing: [1, 0], health: [-2, 0], sustainability: [-1.5, 0] },
+  'technology-factory': { wellbeing: [1, 0], education: [2, 1], health: [-1.5, 0], sustainability: [-1.5, 0] },
+  'steel-factory': { wellbeing: [1, 0], health: [-3, 0], sustainability: [-2.5, 0] },
+  'automotive-factory': { wellbeing: [1.5, 0], education: [1, 0], health: [-2.5, 0], sustainability: [-2, 0] },
+  'recycling-center': { health: [2, 1], education: [2, 0], sustainability: [8, 3] },
+  'mrf': { health: [1, 0], sustainability: [5, 2] },
+  'water-treatment': { health: [3, 1], sustainability: [4, 1.5] },
+  'solar-panel': { sustainability: [4, 1.5] },
+  'wind-turbine': { sustainability: [5, 2] },
+  'hydro-plant': { wellbeing: [1, 0], sustainability: [5, 2] },
+  'waste-to-energy': { health: [-1, 0.3], sustainability: [2, 1] }
+};
+
+const FACTORY_TYPES = new Set(['textile-factory', 'technology-factory', 'steel-factory', 'automotive-factory']);
+const RENEWABLE_TYPES = new Set(['solar-panel', 'wind-turbine', 'hydro-plant']);
+
+const LABELS = {
+  'residential': 'Houses',
+  'commercial': 'Eco shops',
+  'park': 'Parks',
+  'school': 'Schools',
+  'hospital': 'Hospitals',
+  'awareness-center': 'Awareness centers',
+  'farming': 'Farms',
+  'textile-factory': 'Textile factories',
+  'technology-factory': 'Tech factories',
+  'steel-factory': 'Steel mills',
+  'automotive-factory': 'Car factories',
+  'recycling-center': 'Recycling centers',
+  'mrf': 'Sorting plants',
+  'water-treatment': 'Water treatment',
+  'solar-panel': 'Solar panels',
+  'wind-turbine': 'Wind turbines',
+  'hydro-plant': 'Hydro dams',
+  'waste-to-energy': 'Waste-to-energy'
+};
+
 export class ScoringSystem {
   constructor() {
-    // City indices (0-100)
-    this.wellbeing = 50;       // 🟢 Refah
-    this.education = 30;       // 🎓 Eğitim
-    this.health = 70;          // 🏥 Sağlık
-    this.sustainability = 0;   // ♻️ Sürdürülebilirlik
-    this.managementScore = 0;  // ⭐ Yönetim Puanı (cumulative)
-
-    // Score change rates for smooth transitions
-    this.targetWellbeing = 50;
-    this.targetEducation = 30;
-    this.targetHealth = 70;
-    this.targetSustainability = 0;
-
-    // Building contribution weights
-    this.buildingContributions = {
-      // Residential buildings
-      'residential': {
-        wellbeing: { base: 0.5, perLevel: 0.5 },
-        health: { base: -0.2, perLevel: 0.1 }, 
-      },
-      // Commercial buildings (AVM)
-      'commercial': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        health: { base: -0.1, perLevel: 0.1 },
-      },
-      // Farming
-      'farming': {
-        wellbeing: { base: 1.5, perLevel: 0.5 },
-        health: { base: 1, perLevel: 0.5 },
-        sustainability: { base: 2, perLevel: 1 },
-      },
-      // Textile Factory
-      'textile-factory': {
-        wellbeing: { base: 0.5, perLevel: 0.5 },
-        health: { base: -1, perLevel: -0.5 },
-        sustainability: { base: -1.5, perLevel: 0 },
-      },
-      // Technology Factory
-      'technology-factory': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        education: { base: 0.5, perLevel: 0.5 },
-        health: { base: -0.8, perLevel: -0.3 },
-        sustainability: { base: -1, perLevel: 0 },
-      },
-      // Steel Factory
-      'steel-factory': {
-        wellbeing: { base: 0.5, perLevel: 0.5 },
-        health: { base: -1.5, perLevel: -1 },
-        sustainability: { base: -2, perLevel: 0 },
-      },
-      // Automotive Factory
-      'automotive-factory': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        education: { base: 0.5, perLevel: 0.2 },
-        health: { base: -1, perLevel: -0.5 },
-        sustainability: { base: -1.5, perLevel: 0 },
-      },
-      // Recycling Center
-      'recycling-center': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        health: { base: 2, perLevel: 1 },
-        sustainability: { base: 8, perLevel: 3 },   // Major sustainability boost
-      },
-      // School
-      'school': {
-        education: { base: 5, perLevel: 3 },
-      },
-      // Hospital
-      'hospital': {
-        health: { base: 8, perLevel: 4 },
-      },
-      // Park
-      'park': {
-        wellbeing: { base: 0.5, perLevel: 0 },
-        health: { base: 0.2, perLevel: 0 },
-        sustainability: { base: 0.2, perLevel: 0 },
-      },
-      // Awareness Center
-      'awareness-center': {
-        education: { base: 4, perLevel: 2 },
-        sustainability: { base: 2, perLevel: 1 },
-      },
-      // MRF
-      'mrf': {
-        sustainability: { base: 4, perLevel: 2 },
-      },
-      // Water Treatment
-      'water-treatment': {
-        sustainability: { base: 3, perLevel: 1.5 },
-      },
-      // Solar Panel
-      'solar-panel': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        health: { base: 1, perLevel: 0.5 },
-        sustainability: { base: 5, perLevel: 2 },
-      },
-      // Wind Turbine
-      'wind-turbine': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        health: { base: 1.5, perLevel: 0.5 },
-        sustainability: { base: 6, perLevel: 2.5 },
-      },
-      // Hydro Plant
-      'hydro-plant': {
-        wellbeing: { base: 1.5, perLevel: 1 },
-        health: { base: 1, perLevel: 0.5 },
-        sustainability: { base: 5, perLevel: 2 },
-      },
-      // Waste to Energy
-      'waste-to-energy': {
-        wellbeing: { base: 1, perLevel: 0.5 },
-        health: { base: -0.5, perLevel: 0.3 },     // Slight pollution but improves with level
-      },
-    };
+    this.reset();
   }
 
   /**
-   * Recalculate all scores based on current city state
-   * Called every simulation tick
+   * Adds a temporary bonus (e.g. quiz reward) that fades out slowly
+   * @param {'wellbeing'|'education'|'health'|'sustainability'} index
+   * @param {number} amount
+   */
+  addBonus(index, amount) {
+    if (!INDICES.includes(index)) return;
+    this.bonuses[index] = Math.min(25, (this.bonuses[index] || 0) + amount);
+  }
+
+  /**
+   * Records recycling / waste processing activity (feeds sustainability)
+   * @param {number} amount
+   */
+  addRecyclingActivity(amount) {
+    if (amount > 0) this.recyclingPointsThisTick += amount;
+  }
+
+  /**
+   * Reports a city problem for the current tick
+   * @param {'water'} issue
+   */
+  reportIssue(issue) {
+    if (issue === 'water') this.waterShortageTicks = 3;
+  }
+
+  /**
+   * Building is built, powered and connected
+   */
+  #isOperational(building) {
+    if (building.development && building.development.state !== 'developed') return false;
+    if (building.power && !building.power.isFullyPowered) return false;
+    if (building.roadAccess && building.roadAccess.value === false) return false;
+    return true;
+  }
+
+  /**
+   * Recalculate all scores based on current city state.
+   * Called every simulation tick.
    */
   calculate() {
-    // Skip scoring during tutorial to prevent noise at game start
-    if (window.tutorialState && window.tutorialState.isActive) {
-      return {
-        wellbeing: this.wellbeing,
-        education: this.education,
-        health: this.health,
-        sustainability: this.sustainability,
-        managementScore: this.managementScore
-      };
-    }
+    const city = window.game?.city;
+    if (!city) return null;
 
-    if (!window.game || !window.game.city) return;
+    const parts = { wellbeing: {}, education: {}, health: {}, sustainability: {} };
+    const add = (index, label, value) => {
+      if (!value) return;
+      parts[index][label] = (parts[index][label] || 0) + value;
+    };
 
-    const city = window.game.city;
+    for (const index of INDICES) add(index, 'Base', BASE[index]);
 
-    // Reset target scores to base values
-    let wellbeingScore = 0;
-    let educationScore = 0;
-    let healthScore = 60; // Base health (clean environment default)
-    let sustainabilityScore = 0;
-
-    // Count buildings and their contributions
-    let totalBuildings = 0;
-    let residentialCount = 0;
     let factoryCount = 0;
     let renewableCount = 0;
-    let recyclingCount = 0;
-    let commercialCount = 0;
-    let publicServiceCount = 0;
-    let farmingCount = 0;
+    let operationalRecycling = 0;
+    let operationalShops = 0;
+    let operationalHomes = 0;
+    let unpoweredHomes = 0;
+    let abandoned = 0;
 
-    for (let x = 0; x < city.size; x++) {
-      for (let y = 0; y < city.size; y++) {
-        const tile = city.getTile(x, y);
-        if (!tile || !tile.building) continue;
+    city.forEachBuilding((building) => {
+      const type = building.type;
+      if (building.development?.state === 'abandoned') {
+        abandoned++;
+        return;
+      }
 
-        const building = tile.building;
-        const type = building.type;
-        const level = building.level || 1;
+      const operational = this.#isOperational(building);
+      const level = building.level ?? building.development?.level ?? 1;
 
-        totalBuildings++;
+      if (FACTORY_TYPES.has(type)) factoryCount++;
+      if (RENEWABLE_TYPES.has(type) && operational) renewableCount++;
+      if (type === 'recycling-center' && operational) operationalRecycling++;
+      if (type === 'commercial' && operational) operationalShops++;
+      if (type === 'residential') {
+        if (operational) operationalHomes++;
+        else if (building.development?.state === 'developed' && !building.power?.isFullyPowered) unpoweredHomes++;
+      }
 
-        // Count by type
-        if (type === 'residential') residentialCount++;
-        else if (type === 'commercial') commercialCount++;
-        else if (type === 'farming') farmingCount++;
-        else if (type === 'recycling-center') recyclingCount++;
-        else if (['solar-panel', 'wind-turbine', 'hydro-plant'].includes(type)) renewableCount++;
-        else if (['textile-factory', 'technology-factory', 'steel-factory', 'automotive-factory'].includes(type)) factoryCount++;
+      const contributions = CONTRIBUTIONS[type];
+      if (!contributions) return;
+      const label = LABELS[type] || type;
+      for (const [index, [base, perLevel]] of Object.entries(contributions)) {
+        const value = base + perLevel * (level - 1);
+        if (value < 0 || operational) add(index, label, value);
+      }
+    });
 
-        // Apply building contributions
-        const contributions = this.buildingContributions[type];
-        if (contributions) {
-          if (contributions.wellbeing) {
-            wellbeingScore += contributions.wellbeing.base + (contributions.wellbeing.perLevel * (level - 1));
-          }
-          if (contributions.education) {
-            educationScore += contributions.education.base + (contributions.education.perLevel * (level - 1));
-          }
-          if (contributions.health) {
-            healthScore += contributions.health.base + (contributions.health.perLevel * (level - 1));
-          }
-          if (contributions.sustainability) {
-            sustainabilityScore += contributions.sustainability.base + (contributions.sustainability.perLevel * (level - 1));
-          }
-        }
+    // ── Wellbeing ──
+    if (operationalHomes > 0 && operationalShops > 0) add('wellbeing', 'Homes + shops nearby', 5);
+    if (unpoweredHomes > 0) add('wellbeing', 'Homes without power', -Math.min(15, unpoweredHomes * 3));
+    if (abandoned > 0) add('wellbeing', 'Abandoned buildings', -Math.min(20, abandoned * 4));
+
+    // ── Health ──
+    const pollutionUnlocked = window.levelUnlocks?.isUnlocked('global-pollution', window.gameState?.level ?? 1);
+    const pollution = pollutionUnlocked ? (window.globalPollution?.totalPollution || 0) : 0;
+    if (pollution > 0) {
+      add('health', 'Pollution', -pollution * 0.5);
+      add('sustainability', 'Pollution', -pollution * 0.2);
+    }
+    const wastePercent = window.resourceManager?.getWastePercentage?.() || 0;
+    if (wastePercent > 0) {
+      add('health', 'Stored waste', -wastePercent * 0.2);
+      add('sustainability', 'Stored waste', -wastePercent * 0.15);
+    }
+    if (this.waterShortageTicks > 0) {
+      add('health', 'Water shortage', -8);
+      add('wellbeing', 'Water shortage', -4);
+      this.waterShortageTicks--;
+    }
+
+    // ── Sustainability ──
+    if (renewableCount > 0) {
+      const share = renewableCount / (renewableCount + factoryCount);
+      add('sustainability', 'Clean energy vs. industry', share * 15);
+    }
+    this.recyclingActivity = this.recyclingActivity * 0.85 + this.recyclingPointsThisTick;
+    this.recyclingPointsThisTick = 0;
+    if (this.recyclingActivity > 0.5) {
+      add('sustainability', 'Recycling activity', Math.min(20, this.recyclingActivity * 0.4));
+    }
+    if (operationalRecycling > 0 && factoryCount > 0) add('sustainability', 'Closing the loop', 8);
+
+    // Production mode policy (unlocked with the HQ policy panel)
+    if (window.cityPolicies && window.levelUnlocks?.isUnlocked('hq-policy-panel', window.gameState?.level ?? 1)) {
+      const mode = window.cityPolicies.getProductionModeEffects?.();
+      if (mode?.circularScore) add('sustainability', 'Production mode policy', mode.circularScore * 50);
+    }
+
+    // ── Bonuses (quiz answers etc.) ──
+    for (const index of INDICES) {
+      if (this.bonuses[index] > 0.1) {
+        add(index, 'Quiz bonus', this.bonuses[index]);
+        this.bonuses[index] *= 0.97;
+      } else {
+        this.bonuses[index] = 0;
       }
     }
 
-    // === WELLBEING (Refah) ===
-    // Bonus for balanced city (mix of residential, commercial, services)
-    if (residentialCount > 0 && commercialCount > 0) {
-      wellbeingScore += 5; // Balance bonus
-    }
-    if (publicServiceCount > 0) {
-      wellbeingScore += 3; // Public services bonus
+    // Targets + breakdown
+    const smoothFactor = 0.2;
+    for (const index of INDICES) {
+      const total = Object.values(parts[index]).reduce((sum, v) => sum + v, 0);
+      const target = Math.max(0, Math.min(100, total));
+      this.targets[index] = target;
+      this.breakdown[index] = Object.entries(parts[index])
+        .map(([label, value]) => ({ label, value: Math.round(value * 10) / 10 }))
+        .filter((item) => item.value !== 0)
+        .sort((a, b) => (a.label === 'Base' ? -1 : b.label === 'Base' ? 1 : Math.abs(b.value) - Math.abs(a.value)));
+
+      const current = this[index];
+      let next = current + (target - current) * smoothFactor;
+      if (Math.abs(target - next) < 0.15) next = target;
+      this[index] = Math.round(next * 10) / 10;
     }
 
-    // === EDUCATION (Eğitim) ===
-    // Base education from having any buildings
-    if (totalBuildings > 0) {
-      educationScore += Math.min(15, totalBuildings * 0.5);
-    }
-    // Factory diversity bonus
-    if (factoryCount > 0) {
-      educationScore += Math.min(10, factoryCount * 2);
-    }
-    // Recycling awareness bonus
-    if (recyclingCount > 0) {
-      educationScore += recyclingCount * 5;
-    }
+    // Management score: cumulative average satisfaction
+    const avg = (this.wellbeing + this.education + this.health + this.sustainability) / 4;
+    this.managementScore = Math.round((this.managementScore + avg * 0.01) * 100) / 100;
 
-    // === HEALTH (Sağlık) ===
-    // Pollution penalty
-    if (window.globalPollution) {
-      const pollution = window.globalPollution.totalPollution;
-      healthScore -= pollution * 0.5;
-    }
-    // Waste penalty
-    if (window.resourceManager) {
-      const wastePercent = window.resourceManager.getWastePercentage();
-      healthScore -= wastePercent * 0.3;
-    }
-    // Green space bonus (farming + renewables)
-    healthScore += Math.min(10, (farmingCount + renewableCount) * 2);
-
-    // === SUSTAINABILITY (Sürdürülebilirlik) ===
-    // Recycling rate bonus
-    if (window.resourceManager) {
-      const recycled =
-        window.resourceManager.getResource('recycled-fabric') +
-        window.resourceManager.getResource('recycled-metal') +
-        window.resourceManager.getResource('recycled-plastic') +
-        window.resourceManager.getResource('recycled-electronics');
-      sustainabilityScore += Math.min(15, recycled * 0.3);
-    }
-    // Renewable energy ratio
-    const totalEnergy = renewableCount + factoryCount;
-    if (totalEnergy > 0) {
-      const renewableRatio = renewableCount / totalEnergy;
-      sustainabilityScore += renewableRatio * 20;
-    }
-    // Circular loop bonus: recycling center + factory combo
-    if (recyclingCount > 0 && factoryCount > 0) {
-      sustainabilityScore += 10; // Closing the loop bonus
-    }
-
-    // Clamp all scores to 0-100
-    this.targetWellbeing = Math.max(0, Math.min(100, wellbeingScore));
-    this.targetEducation = Math.max(0, Math.min(100, educationScore));
-    this.targetHealth = Math.max(0, Math.min(100, healthScore));
-    this.targetSustainability = Math.max(0, Math.min(100, sustainabilityScore));
-
-    // Smooth transition towards target scores (avoid jumpy UI)
-    const smoothFactor = 0.15;
-    this.wellbeing += (this.targetWellbeing - this.wellbeing) * smoothFactor;
-    this.education += (this.targetEducation - this.education) * smoothFactor;
-    this.health += (this.targetHealth - this.health) * smoothFactor;
-    this.sustainability += (this.targetSustainability - this.sustainability) * smoothFactor;
-
-    // Round for display
-    this.wellbeing = Math.round(this.wellbeing * 10) / 10;
-    this.education = Math.round(this.education * 10) / 10;
-    this.health = Math.round(this.health * 10) / 10;
-    this.sustainability = Math.round(this.sustainability * 10) / 10;
-
-    // === MANAGEMENT SCORE (Yönetim Puanı) ===
-    // Cumulative: average of all four scores, added each tick
-    const avgSatisfaction = (this.wellbeing + this.education + this.health + this.sustainability) / 4;
-    // Small increment per tick based on average satisfaction
-    this.managementScore += avgSatisfaction * 0.01;
-    this.managementScore = Math.round(this.managementScore * 10) / 10;
-
-    // Update the old circularScore for backward compatibility
     if (window.gameState) {
       window.gameState.circularScore = Math.round(this.sustainability);
       window.gameState.wellbeing = Math.round(this.wellbeing);
@@ -301,22 +246,31 @@ export class ScoringSystem {
     };
   }
 
+  /** Backwards compatible accessors */
+  get targetWellbeing() { return this.targets.wellbeing; }
+  set targetWellbeing(v) { this.targets.wellbeing = v; }
+  get targetEducation() { return this.targets.education; }
+  set targetEducation(v) { this.targets.education = v; }
+  get targetHealth() { return this.targets.health; }
+  set targetHealth(v) { this.targets.health = v; }
+  get targetSustainability() { return this.targets.sustainability; }
+  set targetSustainability(v) { this.targets.sustainability = v; }
+
   /**
    * Get score color based on value (0-100)
-   * @param {number} score 
+   * @param {number} score
    * @returns {string} CSS color
    */
   static getScoreColor(score) {
-    if (score >= 75) return '#4CAF50';  // Green
-    if (score >= 50) return '#8BC34A';  // Light green
-    if (score >= 35) return '#FFC107';  // Yellow
-    if (score >= 20) return '#FF9800';  // Orange
-    return '#f44336';                    // Red
+    if (score >= 75) return '#4CAF50';
+    if (score >= 50) return '#8BC34A';
+    if (score >= 35) return '#FFC107';
+    if (score >= 20) return '#FF9800';
+    return '#f44336';
   }
 
   /**
-   * Get score emoji based on value
-   * @param {number} score 
+   * @param {number} score
    * @returns {string}
    */
   static getScoreEmoji(score) {
@@ -328,45 +282,31 @@ export class ScoringSystem {
 
   /**
    * Check game over / victory conditions
-   * Returns: 'success', 'partial-risk', 'collapse', 'total-collapse', or null
+   * @returns {'success'|'partial-risk'|'collapse'|'total-collapse'|null}
    */
   checkGameCondition() {
-    // Success: Net sıfır atık, Refah > 75, low resource intensity
-    if (this.wellbeing > 75 && this.health > 70 && this.sustainability > 75) {
-      return 'success';
-    }
-
-    // Total Collapse: Resource depletion + waste accumulation
-    if (this.health < 15 && this.wellbeing < 15) {
-      return 'total-collapse';
-    }
-
-    // Collapse: Health < 30 or Wellbeing < 25
-    if (this.health < 30 || this.wellbeing < 25) {
-      return 'collapse';
-    }
-
-    // Partial risk: Sustainability too low
-    if (this.sustainability < 20 && window.gameState && window.gameState.level >= 3) {
-      return 'partial-risk';
-    }
-
+    if (this.wellbeing > 75 && this.health > 70 && this.sustainability > 75) return 'success';
+    if (this.health < 15 && this.wellbeing < 15) return 'total-collapse';
+    if (this.health < 30 || this.wellbeing < 25) return 'collapse';
+    if (this.sustainability < 20 && window.gameState && window.gameState.level >= 3) return 'partial-risk';
     return null;
   }
 
   /**
-   * Reset to initial state
+   * Reset to the values of an empty city
    */
   reset() {
-    this.wellbeing = 50;
-    this.education = 30;
-    this.health = 70;
-    this.sustainability = 0;
+    this.wellbeing = BASE.wellbeing;
+    this.education = BASE.education;
+    this.health = BASE.health;
+    this.sustainability = BASE.sustainability;
     this.managementScore = 0;
-    this.targetWellbeing = 50;
-    this.targetEducation = 30;
-    this.targetHealth = 70;
-    this.targetSustainability = 0;
+    this.targets = { ...BASE };
+    this.bonuses = { wellbeing: 0, education: 0, health: 0, sustainability: 0 };
+    this.breakdown = { wellbeing: [], education: [], health: [], sustainability: [] };
+    this.recyclingActivity = 0;
+    this.recyclingPointsThisTick = 0;
+    this.waterShortageTicks = 0;
   }
 }
 

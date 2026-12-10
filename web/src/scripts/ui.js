@@ -1,7 +1,16 @@
-import { Game } from './game';
-import { SimObject } from './sim/simObject';
-import playIconUrl from '/icons/play-color.png';
-import pauseIconUrl from '/icons/pause-color.png';
+import {
+  BUILDINGS,
+  BUILD_CATEGORIES,
+  TOOLS,
+  getBuildingInfo,
+  getBuildingName,
+  getBuildCost,
+  getUnlockLevel,
+  isBuildingUnlocked,
+  formatMoney
+} from './buildCatalog.js';
+import { icon, stripEmoji } from './icons.js';
+import { ScoringSystem } from './scoringSystem.js';
 
 export class GameUI {
   /**
@@ -10,10 +19,6 @@ export class GameUI {
    */
   activeToolId = 'select';
   /**
-   * @type {HTMLElement | null }
-   */
-  selectedControl = document.getElementById('button-select');
-  /**
    * True if the game is currently paused
    * @type {boolean}
    */
@@ -21,216 +26,6 @@ export class GameUI {
 
   get gameWindow() {
     return document.getElementById('render-target');
-  }
-
-  showLoadingText() {
-    document.getElementById('loading').style.visibility = 'visible';
-  }
-
-  hideLoadingText() {
-    document.getElementById('loading').style.visibility = 'hidden';
-  }
-
-  /**
-   * 
-   * @param {*} event 
-   */
-  onToolSelected(event) {
-    // Find the button element (might be clicked on child element like span or img)
-    const button = event.target.closest('.ui-button') || event.currentTarget;
-
-    if (!button) {
-      console.warn('Button not found in onToolSelected');
-      return;
-    }
-
-    // Check tutorial restrictions
-    if (window.tutorialState && window.tutorialState.isActive) {
-      const toolType = button.getAttribute('data-type');
-      if (toolType && !window.tutorialState.isActionAllowed(toolType)) {
-        this.showNotification(
-          '🔒 Locked',
-          'This action is locked during the tutorial.',
-          'warning'
-        );
-        return;
-      }
-    }
-
-    // Deselect previously selected button and selected this one
-    if (this.selectedControl) {
-      this.selectedControl.classList.remove('selected');
-    }
-    this.selectedControl = button;
-    this.selectedControl.classList.add('selected');
-
-    this.activeToolId = this.selectedControl.getAttribute('data-type');
-
-    if (!this.activeToolId) {
-      console.warn('No data-type attribute found on button:', button);
-    }
-  }
-
-  /**
-   * Toggles the pause state of the game
-   */
-  togglePause() {
-    this.setPaused(!this.isPaused);
-  }
-
-  /**
-   * Explictly set the pause state
-   * @param {boolean} isPaused 
-   */
-  setPaused(isPaused) {
-    this.isPaused = isPaused;
-    const pauseIcon = document.getElementById('pause-button-icon');
-    const pausedText = document.getElementById('paused-text');
-    
-    if (this.isPaused) {
-      if (pauseIcon) pauseIcon.src = playIconUrl;
-      if (pausedText) pausedText.style.visibility = 'visible';
-    } else {
-      if (pauseIcon) pauseIcon.src = pauseIconUrl;
-      if (pausedText) pausedText.style.visibility = 'hidden';
-    }
-  }
-
-  /**
-   * Updates the values in the title bar
-   * @param {Game} game 
-   */
-  updateTitleBar(game) {
-    document.getElementById('city-name').innerHTML = game.city.name;
-    document.getElementById('population-counter').innerHTML = game.city.population;
-
-    const date = new Date('1/1/2023');
-    date.setDate(date.getDate() + game.city.simTime);
-    document.getElementById('sim-time').innerHTML = date.toLocaleDateString();
-
-    // Update game state in title bar
-    this.updateGameState(window.gameState);
-
-    // Update pollution display only if unlocked (Level 6+)
-    if (window.gameState && window.levelUnlocks &&
-      window.levelUnlocks.isUnlocked('global-pollution', window.gameState.level)) {
-      if (window.globalPollution) {
-        this.updatePollutionDisplay();
-      }
-    } else {
-      // Hide pollution display if not unlocked
-      const pollutionEl = document.getElementById('pollution-display');
-      if (pollutionEl) {
-        pollutionEl.style.display = 'none';
-      }
-    }
-
-    // Update toolbar visibility
-    this.updateToolbarVisibility();
-  }
-
-  /**
-   * Update global pollution display in title bar
-   */
-  updatePollutionDisplay() {
-    if (!window.globalPollution) return;
-
-    // Add pollution indicator to title bar if not exists
-    let pollutionEl = document.getElementById('pollution-display');
-    if (!pollutionEl) {
-      pollutionEl = document.createElement('span');
-      pollutionEl.id = 'pollution-display';
-      pollutionEl.style.margin = '0 10px';
-      const titleBarLeft = document.querySelector('.title-bar-left-items');
-      if (titleBarLeft) {
-        titleBarLeft.appendChild(pollutionEl);
-      }
-    }
-
-    const pollution = window.globalPollution.totalPollution;
-    const level = window.globalPollution.getLevel();
-    const color = level === 'maximum' ? '#f44336' : level === 'danger' ? '#ff5722' : level === 'critical' ? '#ff9800' : level === 'warning' ? '#ffc107' : '#4CAF50';
-
-    pollutionEl.innerHTML = `<span style="color: ${color}; display: flex; align-items: center; gap: 4px;">
-      <svg class="info-svg" style="margin: 0; width: 14px; height: 14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-      ${pollution.toFixed(1)}%
-    </span>`;
-    pollutionEl.title = `City Pollution: ${pollution.toFixed(1)}%`;
-  }
-
-  /**
-   * Updates game state display in title bar and scores bar
-   * @param {GameState} gameState 
-   */
-  updateGameState(gameState) {
-    if (!gameState) return;
-
-    // Update money display
-    const moneyElement = document.getElementById('money-display');
-    if (moneyElement) {
-      moneyElement.innerHTML = gameState.money.toLocaleString();
-    }
-
-    // Update energy display
-    const energyElement = document.getElementById('energy-display');
-    if (energyElement) {
-      energyElement.innerHTML = gameState.energy.toFixed(0);
-    }
-
-    // Update level display
-    const levelElement = document.getElementById('level-display');
-    if (levelElement) {
-      levelElement.innerHTML = `Level ${gameState.level}`;
-    }
-
-    // Update population display
-    const popElement = document.getElementById('population-display');
-    if (popElement) {
-      popElement.innerHTML = gameState.population.toLocaleString();
-    }
-
-    // === Update City Scores Bar ===
-    this.updateScoreBar('wellbeing', gameState.wellbeing || 0, '#4CAF50');
-    this.updateScoreBar('education', gameState.education || 0, '#2196F3');
-    this.updateScoreBar('health', gameState.health || 0, '#E91E63');
-    this.updateScoreBar('sustainability', gameState.sustainability || 0, '#8BC34A');
-
-    // Management score (cumulative, no bar)
-    const mgmtVal = document.getElementById('score-val-management');
-    if (mgmtVal) {
-      mgmtVal.textContent = Math.round(gameState.managementScore || 0);
-    }
-  }
-
-  /**
-   * Update a single score bar element
-   * @param {string} key - Score key (wellbeing, education, health, sustainability)
-   * @param {number} value - Score value (0-100)
-   * @param {string} baseColor - Base color for the bar
-   */
-  updateScoreBar(key, value, baseColor) {
-    const bar = document.getElementById(`score-bar-${key}`);
-    const val = document.getElementById(`score-val-${key}`);
-
-    if (bar) {
-      const pct = Math.max(0, Math.min(100, value));
-      bar.style.width = `${pct}%`;
-
-      // Color shifts with value
-      if (pct >= 70) {
-        bar.style.background = baseColor;
-      } else if (pct >= 40) {
-        bar.style.background = '#FFC107'; // Yellow for mid
-      } else if (pct >= 20) {
-        bar.style.background = '#FF9800'; // Orange for low
-      } else {
-        bar.style.background = '#f44336'; // Red for critical
-      }
-    }
-
-    if (val) {
-      val.textContent = Math.round(value);
-    }
   }
 
   /**
@@ -363,177 +158,6 @@ export class GameUI {
   }
 
   /**
-   * Toggle the entire Objectives Panel visibility (Toolbar button)
-   */
-  toggleObjectivesPanel() {
-    const panel = document.getElementById('objectives-panel');
-    const button = document.getElementById('button-objectives');
-    if (panel) {
-      const isHidden = panel.style.display === 'none';
-      panel.style.display = isHidden ? 'block' : 'none';
-      if (button) {
-        if (isHidden) button.classList.add('selected');
-        else button.classList.remove('selected');
-      }
-    }
-  }
-
-  /**
-   * Minimize/Expand Objectives Panel content (Panel header button)
-   */
-  minimizeObjectivesPanel() {
-    const content = document.getElementById('objectives-content');
-    const btn = document.getElementById('objectives-toggle-btn');
-    if (content && btn) {
-      if (content.style.display === 'none') {
-        content.style.display = 'block';
-        btn.textContent = '➖';
-      } else {
-        content.style.display = 'none';
-        btn.textContent = '➕';
-      }
-    }
-  }
-
-  /**
-   * Toggle Help Modal
-   */
-  toggleHelpModal() {
-    const modal = document.getElementById('help-modal');
-    if (modal) {
-      const isOpening = modal.style.display === 'none';
-      modal.style.display = isOpening ? 'flex' : 'none';
-      
-      // Auto-pause when opening, auto-resume when closing
-      if (isOpening) {
-        this.setPaused(true);
-      } else {
-        this.setPaused(false);
-      }
-    }
-  }
-
-  /**
-   * Toggle resource panel visibility
-   */
-  toggleResourcePanel() {
-    const panel = document.getElementById('resource-panel');
-    const button = document.getElementById('button-resources');
-
-    if (panel) {
-      const isHidden = panel.style.display === 'none';
-      panel.style.display = isHidden ? 'block' : 'none';
-
-      // Update button state
-      if (button) {
-        if (isHidden) {
-          button.classList.add('selected');
-        } else {
-          button.classList.remove('selected');
-        }
-      }
-    }
-  }
-
-  /**
-   * Initialize resource panel drag functionality
-   */
-  initResourcePanelDrag() {
-    const panel = document.getElementById('resource-panel');
-    const header = panel?.querySelector('.panel-header');
-    const button = document.getElementById('button-resources');
-
-    if (!panel || !header) return;
-
-    // Set initial state - panel hidden, button not selected
-    panel.style.display = 'none';
-    if (button) {
-      button.classList.remove('selected');
-    }
-
-    let isDragging = false;
-    let currentX;
-    let currentY;
-    let initialX;
-    let initialY;
-    let xOffset = 0;
-    let yOffset = 0;
-
-    header.addEventListener('mousedown', dragStart);
-    document.addEventListener('mousemove', drag);
-    document.addEventListener('mouseup', dragEnd);
-
-    function dragStart(e) {
-      if (e.target.classList.contains('panel-close')) return;
-
-      initialX = e.clientX - xOffset;
-      initialY = e.clientY - yOffset;
-
-      if (e.target === header || header.contains(e.target)) {
-        isDragging = true;
-      }
-    }
-
-    function drag(e) {
-      if (isDragging) {
-        e.preventDefault();
-        currentX = e.clientX - initialX;
-        currentY = e.clientY - initialY;
-
-        xOffset = currentX;
-        yOffset = currentY;
-
-        panel.style.transform = `translate(${currentX}px, ${currentY}px)`;
-      }
-    }
-
-    function dragEnd(e) {
-      initialX = currentX;
-      initialY = currentY;
-      isDragging = false;
-    }
-  }
-
-  /**
-   * Updates the info panel with the information in the object
-   * @param {SimObject} object 
-   */
-  updateInfoPanel(object) {
-    const infoElement = document.getElementById('info-panel')
-    if (!infoElement) {
-      console.error('Info panel element not found!');
-      return;
-    }
-
-    if (object) {
-      console.log('Updating info panel for:', object.name, 'isPlayerHouse:', object.isPlayerHouse);
-      infoElement.style.visibility = 'visible';
-      infoElement.style.display = 'block';
-      const html = object.toHTML();
-      console.log('Generated HTML length:', html.length);
-      infoElement.innerHTML = html;
-
-      // Re-attach event listeners for player house buttons
-      if (object.isPlayerHouse) {
-        this.attachPlayerHouseButtonListeners();
-      }
-    } else {
-      infoElement.style.visibility = 'hidden';
-      infoElement.style.display = 'none';
-      infoElement.innerHTML = '';
-    }
-  }
-
-  /**
-   * Attach event listeners for player house buttons
-   */
-  attachPlayerHouseButtonListeners() {
-    // Butonlar innerHTML ile eklendiği için event listener'ları yeniden eklemeliyiz
-    // Ancak onclick attribute'ları zaten HTML'de olduğu için çalışmalı
-    // Sadece kontrol edelim
-  }
-
-  /**
    * Open trade panel (harita üzerinde floating)
    */
   openTradePanel() {
@@ -597,97 +221,6 @@ export class GameUI {
     this.populateTradeSelects();
     this.updateMarketLists();
     panel.style.display = 'block';
-  }
-
-  /**
-   * Update market buy/sell lists using Market system prices
-   */
-  updateMarketLists() {
-    if (!window.resourceManager) return;
-
-    const sellList = document.getElementById('market-sell-list');
-    const buyList = document.getElementById('market-buy-list');
-
-    if (!sellList || !buyList) return;
-
-    // Sell list - use Market system prices
-    sellList.innerHTML = '';
-    const sellableProducts = {
-      'clothing': 'Clothing',
-      'sports-gear': 'Sports Gear',
-      'smartphone': 'Smartphone',
-      'laptop': 'Laptop',
-      'steel-beam': 'Steel Beam',
-      'steel-structure': 'Steel Structure',
-      'electric-bike': 'Electric Bike',
-      'electric-car': 'Electric Car',
-      'recycled-fabric': 'Recycled Fabric',
-      'recycled-metal': 'Recycled Metal',
-      'recycled-plastic': 'Recycled Plastic'
-    };
-
-    Object.entries(sellableProducts).forEach(([resource, name]) => {
-      const amount = window.resourceManager.getResource(resource);
-      if (amount > 0) {
-        const price = window.market ? window.market.getProductPrice(resource) : 0;
-        const item = document.createElement('div');
-        item.className = 'resource-item';
-        item.style.display = 'flex';
-        item.style.justifyContent = 'space-between';
-        item.style.alignItems = 'center';
-        item.style.padding = '4px 8px';
-        item.style.margin = '2px 0';
-        item.style.backgroundColor = '#22294160';
-        item.style.borderRadius = '4px';
-        item.innerHTML = `
-          <span>${name}: ${amount.toFixed(1)}</span>
-          <div>
-            <span style="color: #4CAF50; margin-right: 8px;">${Math.round(price)} credits/unit</span>
-            <button class="action-button" onclick="window.ui.sellResource('${resource}', 1)" style="padding: 2px 8px; font-size: 0.85em;">
-              Sell
-            </button>
-          </div>
-        `;
-        sellList.appendChild(item);
-      }
-    });
-
-    if (sellList.children.length === 0) {
-      sellList.innerHTML = '<div style="padding: 8px; color: #888; font-size: 0.9em;">No products to sell</div>';
-    }
-
-    // Buy list - use Market system prices
-    buyList.innerHTML = '';
-    const buyableMaterials = {
-      'raw-fabric': 'Raw Fabric',
-      'raw-plastic': 'Raw Plastic',
-      'raw-metal': 'Raw Metal',
-      'raw-electronics': 'Raw Electronics',
-      'raw-glass': 'Raw Glass'
-    };
-
-    Object.entries(buyableMaterials).forEach(([resource, name]) => {
-      const price = window.market ? window.market.getMaterialPrice(resource) : 0;
-      const item = document.createElement('div');
-      item.className = 'resource-item';
-      item.style.display = 'flex';
-      item.style.justifyContent = 'space-between';
-      item.style.alignItems = 'center';
-      item.style.padding = '4px 8px';
-      item.style.margin = '2px 0';
-      item.style.backgroundColor = '#22294160';
-      item.style.borderRadius = '4px';
-      item.innerHTML = `
-          <span>${name}</span>
-          <div>
-            <span style="color: #2196F3; margin-right: 8px;">${Math.round(price)} credits/unit</span>
-            <button class="action-button" onclick="window.ui.buyResource('${resource}', 1)" style="padding: 2px 8px; font-size: 0.85em;">
-              Buy
-            </button>
-          </div>
-        `;
-      buyList.appendChild(item);
-    });
   }
 
   /**
@@ -767,9 +300,9 @@ export class GameUI {
           <div style="padding: 8px; margin-bottom: 12px; background: #2a2a2a; border-radius: 4px; border: 1px solid #555;">
             <div style="color: #888; font-weight: bold; margin-bottom: 4px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; display: inline-block; margin-right: 4px; vertical-align: middle;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Auto-Buy (Level 3)
+              Auto-Buy (Level ${window.levelUnlocks?.getUnlockLevel('auto-buy') ?? 2})
             </div>
-            <div style="color: #666; font-size: 0.9em;">Auto-buy unlocks at Level 3.</div>
+            <div style="color: #666; font-size: 0.9em;">Missing raw materials are bought automatically from Level ${window.levelUnlocks?.getUnlockLevel('auto-buy') ?? 2}.</div>
           </div>
         `}
         
@@ -1241,7 +774,7 @@ export class GameUI {
   }
 
   /**
-   * Open material shop panel (ham madde satın alma)
+   * Open material shop panel (buy raw materials)
    */
   openMaterialShop() {
     this.closeAllPanels();
@@ -1424,41 +957,6 @@ export class GameUI {
   }
 
   /**
-   * Calculate total energy production
-   */
-  calculateEnergyProduction() {
-    if (!window.game || !window.game.city) return 0;
-    let total = 0;
-    window.game.city.traverse((obj) => {
-      if (obj.building && (obj.building.type === 'solar-panel' || obj.building.type === 'wind-turbine' || obj.building.type === 'hydro-plant')) {
-        const level = obj.building.level || 1;
-        if (obj.building.type === 'solar-panel') {
-          total += 5 * level; // 5 per level
-        } else if (obj.building.type === 'wind-turbine') {
-          total += 10 * level; // 10 per level
-        } else if (obj.building.type === 'hydro-plant') {
-          total += 20 * level; // 20 per level
-        }
-      }
-    });
-    return total;
-  }
-
-  /**
-   * Calculate total energy consumption
-   */
-  calculateEnergyConsumption() {
-    if (!window.game || !window.game.city) return 0;
-    let total = 0;
-    window.game.city.traverse((obj) => {
-      if (obj.building && obj.building.energyConsumption) {
-        total += obj.building.energyConsumption;
-      }
-    });
-    return total;
-  }
-
-  /**
    * Update energy production/consumption lists
    */
   updateEnergyLists() {
@@ -1544,23 +1042,6 @@ export class GameUI {
     if (consumptionList.children.length === 0) {
       consumptionList.innerHTML = '<div style="padding: 8px; color: #888; font-size: 0.9em;">No energy consuming buildings</div>';
     }
-  }
-
-  /**
-   * Get building display name
-   */
-  getBuildingDisplayName(type) {
-    const names = {
-      'textile-factory': '🧵 Textile Factory',
-      'technology-factory': '💻 Tech Factory',
-      'steel-factory': '⚙️ Steel Factory',
-      'automotive-factory': '🚗 Auto Factory',
-      'recycling-center': '♻️ Recycling Center',
-      'farming': '🌾 Farm',
-      'residential': '🏠 Residence',
-      'commercial': '🏪 Commercial'
-    };
-    return names[type] || type;
   }
 
   /**
@@ -1807,92 +1288,6 @@ export class GameUI {
   }
 
   /**
-   * Get or create a floating panel
-   */
-  getOrCreatePanel(id, title) {
-    let panel = document.getElementById(id);
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = id;
-      panel.className = 'floating-panel';
-      panel.style.top = '100px';
-      panel.style.left = '300px';
-      panel.style.display = 'none';
-      document.getElementById('ui').appendChild(panel);
-      this.initPanelDrag(panel);
-    }
-
-    // Update or create header
-    let header = panel.querySelector('.panel-header');
-    if (!header) {
-      header = document.createElement('div');
-      header.className = 'panel-header';
-      panel.insertBefore(header, panel.firstChild);
-    }
-    header.innerHTML = `
-      <span>${title}</span>
-      <button class="panel-close" onclick="ui.closePanel('${id}')">×</button>
-    `;
-
-    return panel;
-  }
-
-  /**
-   * Close a specific panel
-   */
-  closePanel(panelId) {
-    const panel = document.getElementById(panelId);
-    if (panel) {
-      panel.style.display = 'none';
-    }
-  }
-
-  /**
-   * Close all floating panels
-   */
-  closeAllPanels() {
-    const panels = ['trade-panel', 'market-panel', 'settings-panel', 'material-shop-panel', 'energy-panel', 'statistics-panel', 'research-panel'];
-    panels.forEach(id => this.closePanel(id));
-  }
-
-  /**
-   * Initialize drag for a panel
-   */
-  initPanelDrag(panel) {
-    const header = panel.querySelector('.panel-header');
-    if (!header) return;
-
-    let isDragging = false;
-    let currentX, currentY, initialX, initialY, xOffset = 0, yOffset = 0;
-
-    header.addEventListener('mousedown', (e) => {
-      if (e.target.classList.contains('panel-close')) return;
-      initialX = e.clientX - xOffset;
-      initialY = e.clientY - yOffset;
-      if (e.target === header || header.contains(e.target)) {
-        isDragging = true;
-      }
-    });
-
-    document.addEventListener('mousemove', (e) => {
-      if (isDragging) {
-        e.preventDefault();
-        currentX = e.clientX - initialX;
-        currentY = e.clientY - initialY;
-        xOffset = currentX;
-        yOffset = currentY;
-        panel.style.transform = `translate(${currentX}px, ${currentY}px)`;
-      }
-    });
-
-    document.addEventListener('mouseup', () => {
-      initialX = currentX;
-      initialY = currentY;
-      isDragging = false;
-    });
-  }
-
-  /**
    * Trade resource values for exchange rate calculation
    */
   getTradeResourceValues() {
@@ -2085,98 +1480,10 @@ export class GameUI {
 
     const success = window.saveSystem.saveGame();
     if (success) {
-      this.showNotification('✅ Game Saved', 'Your game has been saved successfully', 'success');
+      this.showNotification('Game saved', 'You can continue this city from the main menu.', 'success');
     } else {
-      this.showNotification('❌ Error', 'Game could not be saved', 'error');
+      this.showNotification('Couldn’t save', 'The browser refused to store the game. Free up storage and try again.', 'error');
     }
-  }
-
-  /**
-   * Load game
-   */
-  loadGame() {
-    if (!window.saveSystem) {
-      this.showNotification('Error', 'Save system could not be loaded', 'error');
-      return;
-    }
-
-    if (!window.saveSystem.hasSaveData()) {
-      this.showNotification('Information', 'No saved game found', 'info');
-      return;
-    }
-
-    // Confirm load
-    if (confirm('Are you sure you want to load the saved game? The current game will be lost.')) {
-      const saveData = window.saveSystem.loadGame();
-      if (saveData) {
-        // Reload page to reconstruct city
-        location.reload();
-      } else {
-        this.showNotification('❌ Error', 'Game could not be loaded', 'error');
-      }
-    }
-  }
-  /**
-   * Show a notification
-   */
-  showNotification(title, message, type = 'info') {
-    // Create notification element
-    const notification = document.createElement('div');
-    const bgColor = type === 'error' ? '#3a1e1e' : type === 'success' ? '#1e3a2e' : '#1e2331';
-    const borderColor = type === 'error' ? '#f44336' : type === 'success' ? '#4CAF50' : '#2196F3';
-    const textColor = type === 'error' ? '#f44336' : type === 'success' ? '#4CAF50' : '#2196F3';
-
-    const isMobile = window.innerWidth <= 768;
-
-    notification.style.cssText = `
-      position: fixed;
-      top: ${isMobile ? '10px' : '80px'};
-      right: ${isMobile ? '10px' : '20px'};
-      left: ${isMobile ? '10px' : 'auto'};
-      background: ${bgColor};
-      border: 1px solid ${borderColor};
-      border-radius: 8px;
-      padding: 12px 16px;
-      min-width: ${isMobile ? 'auto' : '300px'};
-      max-width: ${isMobile ? 'calc(100% - 20px)' : '400px'};
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      z-index: 10000;
-      animation: ${isMobile ? 'fadeIn' : 'slideIn'} 0.3s ease-out;
-    `;
-
-    notification.innerHTML = `
-      <div style="font-weight: bold; color: ${textColor}; margin-bottom: 4px;">
-        ${title}
-      </div>
-      <div style="color: #ddd; font-size: 0.9em;">
-        ${message}
-      </div>
-    `;
-
-    document.body.appendChild(notification);
-
-    // Auto-remove after 5 seconds
-    setTimeout(() => {
-      notification.style.animation = 'slideOut 0.3s ease-out';
-      setTimeout(() => {
-        if (notification.parentNode) {
-          notification.parentNode.removeChild(notification);
-        }
-      }, 300);
-    }, 5000);
-  }
-
-  /**
-   * Called when player levels up
-   * @param {number} newLevel 
-   * @param {number} oldLevel 
-   */
-  onLevelUp(newLevel, oldLevel) {
-    // Update toolbar visibility
-    this.updateToolbarVisibility();
-
-    // Show level up modal
-    this.showLevelUpModal(newLevel);
   }
 
   /**
@@ -2265,57 +1572,6 @@ export class GameUI {
     }
   }
 
-  get buttonUnlocks() {
-    return {
-      'button-residential': 'residential-level-1',
-      'button-commercial': 'commercial-zone', // Level 2
-      'button-farming': 'farming-area', // Level 5
-      'button-textile-factory': 'textile-factory', // Level 1
-      'button-technology-factory': 'technology-factory', // Level 5
-      'button-steel-factory': 'steel-factory', // Level 6
-      'button-automotive-factory': 'automotive-factory', // Level 6
-      'button-recycling-center': 'recycling-center', // Level 3
-      'button-solar-panel': 'solar-panel', // Level 1
-      'button-wind-turbine': 'wind-turbine', // Level 4
-      'button-hydro-plant': 'hydro-plant', // Level 5
-      'button-waste-to-energy': 'waste-to-energy', // Level 4
-      'button-road': 'road', // Level 1
-      'button-park': 'park', // Level 1
-      'button-school': 'school', // Level 2
-      'button-hospital': 'hospital', // Level 2
-      'button-awareness-center': 'awareness-center', // Level 3
-      'button-mrf': 'mrf', // Level 3
-      'button-water-treatment': 'water-treatment' // Level 3
-    };
-  }
-
-  /**
-   * Update toolbar button visibility based on current level
-   */
-  updateToolbarVisibility() {
-    if (!window.gameState || !window.levelUnlocks) {
-      return;
-    }
-
-    const level = window.gameState.level;
-    const unlocks = this.buttonUnlocks;
-
-    // Update each button
-    Object.entries(unlocks).forEach(([buttonId, feature]) => {
-      const button = document.getElementById(buttonId);
-      if (button) {
-        const isUnlocked = window.levelUnlocks.isUnlocked(feature, level);
-        if (isUnlocked) {
-          button.style.display = 'flex';
-          button.style.opacity = '1';
-          button.disabled = false;
-        } else {
-          button.style.display = 'none'; // Hide completely
-        }
-      }
-    });
-  }
-
   /**
    * Check for waste alarms
    */
@@ -2362,150 +1618,6 @@ export class GameUI {
         this._lastPollutionAlarm = Date.now();
       }
     }
-  }
-
-  /**
-   * Tutorial Panel Functions
-   */
-  showTutorialPanel() {
-    const panel = document.getElementById('tutorial-panel');
-    if (panel) {
-      panel.style.display = 'block';
-    }
-  }
-
-  hideTutorialPanel() {
-    const panel = document.getElementById('tutorial-panel');
-    if (panel) {
-      panel.style.display = 'none';
-      panel.classList.remove('minimized');
-      const collapseBtn = document.getElementById('tutorial-collapse-btn');
-      if (collapseBtn) {
-        collapseBtn.style.transform = '';
-      }
-    }
-  }
-
-  toggleTutorialMinimize() {
-    const panel = document.getElementById('tutorial-panel');
-    const body = document.getElementById('tutorial-body-collapse');
-    const btn = document.getElementById('tutorial-collapse-btn');
-    if (!panel || !body) return;
-
-    panel.classList.toggle('minimized');
-    if (panel.classList.contains('minimized')) {
-      body.style.display = 'none';
-      if (btn) btn.style.transform = 'rotate(180deg)';
-    } else {
-      body.style.display = 'block';
-      if (btn) btn.style.transform = 'rotate(0deg)';
-    }
-  }
-
-  updateTutorialPanel(step) {
-    if (!step) return;
-
-    const titleEl = document.getElementById('tutorial-title');
-    const textEl = document.getElementById('tutorial-text');
-    const nextBtn = document.getElementById('tutorial-next-btn');
-
-    if (titleEl) {
-      titleEl.textContent = step.title || '';
-    }
-
-    if (textEl) {
-      // Convert line breaks to <br> tags
-      textEl.innerHTML = step.content.replace(/\n/g, '<br>');
-    }
-
-    if (nextBtn) {
-      // Hide next button if step has auto-completion
-      if (step.checkCompletion) {
-        nextBtn.style.display = 'none';
-      } else {
-        nextBtn.style.display = 'block';
-        // Change button text for last step
-        if (step.id === 9) {
-          nextBtn.textContent = "Finish Tutorial";
-        } else {
-          nextBtn.textContent = 'Next ➜';
-        }
-      }
-    }
-
-    this.showTutorialPanel();
-  }
-
-  nextTutorialStep() {
-    if (window.tutorialState && window.tutorialState.isActive) {
-      window.tutorialState.completeStep();
-    }
-  }
-
-  restartTutorial() {
-    if (window.tutorialState) {
-      if (confirm('Are you sure you want to restart the tutorial from the beginning?')) {
-        this.closeAllPanels();
-        window.tutorialState.reset();
-        this.showNotification('Tutorial', 'Tutorial restarted.', 'success');
-      }
-    }
-  }
-
-  /**
-   * Lock toolbar buttons (only allow specified actions)
-   */
-  lockToolbar(allowedActions) {
-    const toolbarButtons = document.querySelectorAll('#ui-toolbar .ui-button');
-
-    toolbarButtons.forEach(button => {
-      const toolType = button.getAttribute('data-type');
-      if (!toolType) {
-        // Special handling for pause button - always allow
-        if (button.id === 'button-pause' || button.id === 'button-resources') {
-          button.disabled = false;
-          button.style.opacity = '1';
-          button.style.cursor = 'pointer';
-        }
-        return;
-      }
-
-      if (allowedActions.includes(toolType)) {
-        button.disabled = false;
-        button.style.opacity = '1';
-        button.style.cursor = 'pointer';
-      } else {
-        button.disabled = true;
-        button.style.opacity = '0.3';
-        button.style.cursor = 'not-allowed';
-      }
-    });
-  }
-
-  /**
-   * Unlock all toolbar buttons
-   */
-  unlockToolbar() {
-    const toolbarButtons = document.querySelectorAll('#ui-toolbar .ui-button');
-    const unlocks = this.buttonUnlocks;
-    const level = window.gameState?.level || 1;
-
-    toolbarButtons.forEach(button => {
-      // If the button has a level requirement, enforce it!
-      if (unlocks[button.id] && window.levelUnlocks) {
-        const isUnlocked = window.levelUnlocks.isUnlocked(unlocks[button.id], level);
-        if (!isUnlocked) {
-          button.style.display = 'none';
-          return; // Skip unlocking, it should remain hidden
-        }
-        // Ensure it's visible if unlocked
-        button.style.display = 'flex';
-      }
-
-      button.disabled = false;
-      button.style.opacity = '1';
-      button.style.cursor = 'pointer';
-    });
   }
 
   /**
@@ -2563,19 +1675,1024 @@ export class GameUI {
       }
     }
   }
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  HUD, dock, build menu, sheets, toasts (mobile-first UI)
+  // ═══════════════════════════════════════════════════════════════════
+
+  #bound = false;
+  #buildCategory = 'city';
+  #recentToasts = new Map();
+  #inspected = null;
+  #demolishArmedUntil = 0;
+  #scoreIndex = 'wellbeing';
+  #highlightSelectors = [];
+  #lastMoney = null;
+  #pausedBeforeHelp = false;
+
+  /**
+   * Wires up all static UI elements (called once the DOM is ready)
+   */
+  init() {
+    if (this.#bound) return;
+    this.#bound = true;
+    const $ = (id) => document.getElementById(id);
+
+    document.querySelectorAll('#dock [data-tool]').forEach((button) => {
+      button.addEventListener('click', () => this.selectTool(button.dataset.tool));
+    });
+    $('button-build')?.addEventListener('click', () => this.toggleBuildMenu());
+    $('tool-chip-close')?.addEventListener('click', () => this.selectTool('select'));
+    $('btn-pause')?.addEventListener('click', () => this.togglePause());
+    $('btn-speed')?.addEventListener('click', () => window.game?.cycleSpeed());
+    $('btn-menu')?.addEventListener('click', () => this.toggleSheet('menu-sheet', () => this.renderMenu()));
+    $('stat-money')?.addEventListener('click', () => this.openMarketPanel());
+    $('stat-energy')?.addEventListener('click', () => this.openEnergyManagementPanel());
+    $('stat-population')?.addEventListener('click', () => this.openStatisticsPanel());
+    $('stat-level')?.addEventListener('click', () => this.toggleObjectivesPanel());
+    $('goal-chip')?.addEventListener('click', () => this.toggleObjectivesPanel());
+    document.querySelectorAll('#scores-bar [data-score]').forEach((chip) => {
+      chip.addEventListener('click', () => this.openScoreSheet(chip.dataset.score));
+    });
+    document.querySelectorAll('[data-close]').forEach((button) => {
+      button.addEventListener('click', () => this.closeSheet(button.dataset.close));
+    });
+    $('info-close')?.addEventListener('click', () => window.game?.selectObject(null));
+    document.querySelectorAll('#camera-controls [data-cam]').forEach((button) => {
+      button.addEventListener('click', () => this.#cameraAction(button.dataset.cam));
+    });
+
+    $('build-tabs')?.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-cat]');
+      if (!tab) return;
+      this.#buildCategory = tab.dataset.cat;
+      this.renderBuildMenu();
+    });
+    $('build-grid')?.addEventListener('click', (event) => {
+      const card = event.target.closest('[data-build]');
+      if (!card) return;
+      const type = card.dataset.build;
+      if (!isBuildingUnlocked(type)) {
+        this.showHint(`${getBuildingName(type)} unlocks at Level ${getUnlockLevel(type)}`);
+        return;
+      }
+      if (this.selectTool(type)) this.toggleBuildMenu(false);
+    });
+    $('menu-list')?.addEventListener('click', (event) => {
+      const item = event.target.closest('[data-menu]');
+      if (item) this.#menuAction(item.dataset.menu, item.classList.contains('locked'));
+    });
+    $('score-sheet-body')?.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-score-tab]');
+      if (!tab) return;
+      this.#scoreIndex = tab.dataset.scoreTab;
+      this.#renderScoreSheet();
+    });
+    $('info-content')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-action="demolish"]');
+      if (button) this.#inspectorDemolish(button);
+    });
+
+    $('tutorial-next-btn')?.addEventListener('click', () => window.tutorialState?.next());
+    $('tutorial-skip-btn')?.addEventListener('click', () => {
+      if (confirm('Skip the tutorial? You can restart it any time from the Menu.')) {
+        window.tutorialState?.skip();
+      }
+    });
+    $('tutorial-collapse-btn')?.addEventListener('click', () => this.toggleTutorialMinimize());
+
+    this.#renderToolState();
+    this.setPaused(false);
+  }
+
+  showLoadingText() {
+    document.getElementById('loading')?.classList.remove('hidden');
+  }
+
+  hideLoadingText() {
+    document.getElementById('loading')?.classList.add('hidden');
+  }
+
+  /**
+   * @param {number} loaded
+   * @param {number} total
+   */
+  setLoadingProgress(loaded, total) {
+    const bar = document.getElementById('loading-progress-bar');
+    if (bar) bar.style.width = `${total ? Math.round((loaded / total) * 100) : 100}%`;
+  }
+
+  /**
+   * Called by the game once the city is ready
+   * @param {Game} game
+   */
+  onGameReady(game) {
+    this.init();
+    this.selectTool('select');
+    this.updateTitleBar(game);
+    this.updateGameState(window.gameState);
+    this.updateResources(window.resourceManager);
+    this.updateSpeedButton(game.speed);
+  }
+
+  /**
+   * Called after every simulation tick
+   * @param {Game} game
+   */
+  onTick(game) {
+    this.updateTitleBar(game);
+    this.updateGameState(window.gameState);
+    if (game.selectedObject) this.updateInfoPanel(game.selectedObject);
+    if (!document.getElementById('resource-panel')?.hidden) this.updateResources(window.resourceManager);
+    if (!document.getElementById('score-sheet')?.hidden) this.#renderScoreSheet();
+    if (!document.getElementById('objectives-panel')?.hidden) this.renderObjectives();
+    const energyPanel = document.getElementById('energy-panel');
+    if (energyPanel && energyPanel.style.display !== 'none') this.updateEnergyLists();
+    if (game.currentTick % 5 === 0) this.checkWasteAlarms();
+  }
+
+  // ───────────────────────────── Tools ─────────────────────────────
+
+  /**
+   * Activates a tool ('select', 'bulldoze' or a building type)
+   * @param {string} toolId
+   */
+  selectTool(toolId = 'select') {
+    if (BUILDINGS[toolId] && !isBuildingUnlocked(toolId)) {
+      this.showNotification('Locked', `${getBuildingName(toolId)} unlocks at Level ${getUnlockLevel(toolId)}.`, 'warning');
+      return false;
+    }
+    if (window.tutorialState?.isActive && !window.tutorialState.isActionAllowed(toolId)) {
+      this.showHint('This comes later in the tutorial');
+      return false;
+    }
+    this.activeToolId = toolId;
+    if (toolId !== 'select') window.game?.selectObject(null);
+    this.#renderToolState();
+    window.game?.refreshHover();
+    window.tutorialState?.onPlayerAction?.('tool', toolId);
+    return true;
+  }
+
+  /** Backwards compatibility with old toolbar handlers */
+  onToolSelected(event) {
+    const type = event?.currentTarget?.dataset?.type || event?.target?.closest?.('[data-type]')?.dataset?.type;
+    this.selectTool(type || 'select');
+  }
+
+  #renderToolState() {
+    const tool = this.activeToolId;
+    const isBuilding = !!BUILDINGS[tool];
+    document.querySelectorAll('#dock .dock-btn').forEach((button) => {
+      let active = button.dataset.tool === tool;
+      if (button.id === 'button-build') {
+        active = (isBuilding && tool !== 'road') || !document.getElementById('build-menu')?.hidden;
+      }
+      button.classList.toggle('active', active);
+    });
+
+    const chip = document.getElementById('tool-chip');
+    if (!chip) return;
+    if (tool === 'select') {
+      chip.hidden = true;
+    } else {
+      const info = BUILDINGS[tool] || TOOLS[tool] || { name: tool };
+      const cost = getBuildCost(tool);
+      let hint;
+      if (tool === 'bulldoze') hint = 'Tap a building · 50% refund';
+      else if (tool === 'road') hint = `${formatMoney(cost)} per tile · tap or drag`;
+      else hint = `${formatMoney(cost)} · tap an empty tile`;
+      document.getElementById('tool-chip-icon').innerHTML = BUILDINGS[tool]
+        ? `<img src="/images/buildings/${tool}.webp" alt="">`
+        : icon(info.icon ?? 'pointer');
+      document.getElementById('tool-chip-name').textContent = info.name;
+      document.getElementById('tool-chip-hint').textContent = hint;
+      chip.classList.toggle('danger', tool === 'bulldoze');
+      chip.hidden = false;
+    }
+    document.querySelectorAll('.build-card').forEach((card) => {
+      card.classList.toggle('active', card.dataset.build === tool);
+    });
+  }
+
+  #cameraAction(action) {
+    const camera = window.game?.cameraManager;
+    if (!camera) return;
+    switch (action) {
+      case 'rotate-left': camera.rotateStep(-1); break;
+      case 'rotate-right': camera.rotateStep(1); break;
+      case 'zoom-in': camera.zoomAt(1.25); break;
+      case 'zoom-out': camera.zoomAt(0.8); break;
+      case 'home': {
+        let hall = null;
+        window.game.city?.forEachBuilding((building) => { if (building.isPlayerHouse) hall = building; });
+        const center = (window.game.city?.size ?? 20) / 2;
+        camera.focusOn(hall ? hall.x : center, hall ? hall.y : center);
+        break;
+      }
+    }
+  }
+
+  // ───────────────────────────── Build menu ─────────────────────────────
+
+  /**
+   * @param {boolean} [force] true = open, false = close, undefined = toggle
+   */
+  toggleBuildMenu(force) {
+    const menu = document.getElementById('build-menu');
+    if (!menu) return;
+    const open = force ?? menu.hidden;
+    if (open) {
+      // The tutorial opens the menu on the tab it talks about
+      const tutorialCategory = window.tutorialState?.getCurrentStepInfo?.()?.category;
+      if (tutorialCategory && menu.hidden) this.#buildCategory = tutorialCategory;
+      this.closeAllSheets('build-menu');
+      this.renderBuildMenu();
+      menu.hidden = false;
+      window.tutorialState?.onPlayerAction?.('open-build-menu');
+    } else {
+      menu.hidden = true;
+    }
+    this.#renderToolState();
+  }
+
+  /**
+   * Opens the build menu on a category (used by the tutorial)
+   * @param {string} category
+   */
+  openBuildMenu(category) {
+    if (category) this.#buildCategory = category;
+    this.toggleBuildMenu(true);
+  }
+
+  renderBuildMenu() {
+    const tabs = document.getElementById('build-tabs');
+    const grid = document.getElementById('build-grid');
+    if (!tabs || !grid) return;
+    const money = window.gameState?.money ?? 0;
+
+    tabs.innerHTML = BUILD_CATEGORIES.map((category) => `
+      <button class="build-tab ${category.id === this.#buildCategory ? 'active' : ''}" data-cat="${category.id}">
+        ${icon(category.icon)}<span>${category.name}</span>
+      </button>`).join('');
+
+    const items = Object.entries(BUILDINGS)
+      .filter(([, info]) => info.category === this.#buildCategory)
+      .sort(([a, infoA], [b, infoB]) => getUnlockLevel(a) - getUnlockLevel(b) || infoA.cost - infoB.cost);
+
+    grid.innerHTML = items.map(([type, info]) => {
+      const unlocked = isBuildingUnlocked(type);
+      const later = unlocked && window.tutorialState?.isActive && !window.tutorialState.isActionAllowed(type);
+      let meta;
+      if (!unlocked) {
+        meta = `<span class="bc-lock">${icon('lock')}Level ${getUnlockLevel(type)}</span>`;
+      } else if (later) {
+        meta = `<span class="bc-lock">${icon('lock')}Later</span>`;
+      } else {
+        const energy = info.energy < 0
+          ? `<span class="bc-energy makes">${icon('bolt')}+${-info.energy}</span>`
+          : info.energy > 0 ? `<span class="bc-energy uses">${icon('bolt')}−${info.energy}</span>` : '';
+        meta = `<span class="bc-cost ${money < info.cost ? 'too-expensive' : ''}">${icon('coin')}${formatMoney(info.cost)}</span>${energy}`;
+      }
+      return `
+        <button class="build-card ${unlocked && !later ? '' : 'locked'} ${this.activeToolId === type ? 'active' : ''}" data-build="${type}" title="${info.description}">
+          <span class="bc-thumb"><img src="/images/buildings/${type}.webp" alt="" loading="lazy" decoding="async"></span>
+          <span class="bc-name">${info.name}</span>
+          <span class="bc-short">${info.short}</span>
+          <span class="bc-meta">${meta}</span>
+        </button>`;
+    }).join('');
+
+    this.#applyHighlights();
+  }
+
+  /**
+   * Feedback after placing something
+   */
+  onBuildingPlaced(type, result) {
+    const info = BUILDINGS[type];
+    const name = info?.name ?? getBuildingName(type);
+    const cost = result?.cost ? ` · −${formatMoney(result.cost)}` : '';
+    if (result?.count > 1) this.showHint(`${result.count} × ${name}${cost}`);
+    else this.showHint(`${name} built${cost}`);
+    this.updateGameState(window.gameState);
+    if (!document.getElementById('build-menu')?.hidden) this.renderBuildMenu();
+  }
+
+  // ───────────────────────────── HUD ─────────────────────────────
+
+  togglePause() {
+    this.setPaused(!this.isPaused);
+  }
+
+  /**
+   * @param {boolean} isPaused
+   */
+  setPaused(isPaused) {
+    this.isPaused = !!isPaused;
+    const button = document.getElementById('btn-pause');
+    if (button) {
+      button.innerHTML = icon(this.isPaused ? 'play' : 'pause');
+      button.classList.toggle('active', this.isPaused);
+      button.title = this.isPaused ? 'Resume (Space)' : 'Pause (Space)';
+    }
+    const pill = document.getElementById('paused-text');
+    if (pill) pill.hidden = !this.isPaused;
+  }
+
+  /**
+   * @param {number} speed
+   */
+  updateSpeedButton(speed) {
+    const button = document.getElementById('btn-speed');
+    if (button) button.textContent = `${speed}×`;
+  }
+
+  /**
+   * City name, day counter and pollution
+   * @param {Game} game
+   */
+  updateTitleBar(game) {
+    const nameElement = document.getElementById('city-name');
+    if (nameElement) nameElement.textContent = game?.city?.name || game?.cityName || 'My City';
+    const timeElement = document.getElementById('sim-time');
+    if (timeElement) timeElement.textContent = `Day ${(game?.city?.simTime ?? 0) + 1}`;
+
+    const pollutionChip = document.getElementById('pollution-display');
+    if (pollutionChip) {
+      const unlocked = window.levelUnlocks?.isUnlocked('global-pollution', window.gameState?.level ?? 1);
+      pollutionChip.hidden = !unlocked;
+      if (unlocked) {
+        const value = Math.round(window.globalPollution?.totalPollution || 0);
+        document.getElementById('pollution-value').textContent = value;
+        pollutionChip.style.color = value > 60 ? '#ff8a8a' : value > 30 ? '#ffd27a' : '';
+      }
+    }
+  }
+
+  /**
+   * Money, energy, level, population, scores and the next goal
+   * @param {GameState} gameState
+   */
+  updateGameState(gameState) {
+    if (!gameState) return;
+    const $ = (id) => document.getElementById(id);
+
+    const moneyElement = $('money-display');
+    if (moneyElement) {
+      moneyElement.textContent = formatMoney(gameState.money);
+      const stat = $('stat-money');
+      if (this.#lastMoney !== null && stat && Math.abs(gameState.money - this.#lastMoney) >= 1) {
+        stat.classList.remove('flash-up', 'flash-down');
+        void stat.offsetWidth;
+        stat.classList.add(gameState.money > this.#lastMoney ? 'flash-up' : 'flash-down');
+      }
+      this.#lastMoney = gameState.money;
+    }
+
+    const levelElement = $('level-display');
+    if (levelElement) levelElement.textContent = `Lv ${gameState.level}`;
+
+    const populationElement = $('population-display');
+    if (populationElement) populationElement.textContent = (gameState.population ?? 0).toLocaleString('en-US');
+
+    const stats = window.game?.city?.energyStats;
+    const energyElement = $('energy-display');
+    if (energyElement && stats) {
+      energyElement.textContent = `${Math.round(stats.produced)}/${Math.round(stats.demand)}`;
+      const statEnergy = $('stat-energy');
+      statEnergy?.classList.toggle('deficit', stats.unpowered > 0);
+      if (statEnergy) {
+        statEnergy.title = `Produced ${Math.round(stats.produced)} · Needed ${Math.round(stats.demand)} per tick · Battery ${Math.round(stats.stored)}/${stats.capacity}` +
+          (stats.unpowered > 0 ? ` · ${stats.unpowered} building(s) without power!` : '');
+      }
+    }
+
+    for (const index of ['wellbeing', 'education', 'health', 'sustainability']) {
+      const value = Math.round(gameState[index] ?? 0);
+      const valueElement = $(`score-val-${index}`);
+      if (valueElement) valueElement.textContent = value;
+      const bar = $(`score-bar-${index}`);
+      if (bar) {
+        bar.style.width = `${Math.max(0, Math.min(100, value))}%`;
+        bar.style.background = ScoringSystem.getScoreColor(value);
+      }
+      const trend = $(`score-trend-${index}`);
+      const target = window.scoringSystem?.targets?.[index];
+      if (trend && target !== undefined) {
+        const delta = target - (window.scoringSystem[index] ?? value);
+        trend.textContent = delta > 0.5 ? '▲' : delta < -0.5 ? '▼' : '';
+        trend.className = `trend ${delta > 0.5 ? 'up' : delta < -0.5 ? 'down' : ''}`;
+      }
+    }
+
+    const goalChip = $('goal-chip');
+    if (goalChip) {
+      const goal = window.levelUnlocks?.getNextGoal?.(gameState);
+      if (!goal || window.tutorialState?.isActive) {
+        goalChip.hidden = true;
+      } else {
+        const parts = goal.items.map((item) => `${item.emoji} ${Math.round(item.current)}/${item.target}`);
+        goalChip.textContent = `🎯 Level ${goal.level}: ${parts.join(' · ')}`;
+        goalChip.hidden = false;
+      }
+    }
+  }
+
+  /** Compatibility wrapper */
+  updateScoreBar() {
+    this.updateGameState(window.gameState);
+  }
+
+  /** Compatibility wrapper */
+  updatePollutionDisplay() {
+    this.updateTitleBar(window.game);
+  }
+
+  // ───────────────────────────── Sheets ─────────────────────────────
+
+  static SHEETS = ['build-menu', 'menu-sheet', 'score-sheet', 'objectives-panel', 'resource-panel'];
+
+  /**
+   * Opens a sheet (closing others) or closes it if it is open
+   * @param {string} id
+   * @param {() => void} [render]
+   */
+  toggleSheet(id, render) {
+    const sheet = document.getElementById(id);
+    if (!sheet) return;
+    if (sheet.hidden) {
+      this.closeAllSheets(id);
+      render?.();
+      sheet.hidden = false;
+      window.tutorialState?.onPlayerAction?.('open-sheet', id);
+    } else {
+      sheet.hidden = true;
+    }
+    this.#renderToolState();
+  }
+
+  closeSheet(id) {
+    const sheet = document.getElementById(id);
+    if (sheet) sheet.hidden = true;
+    this.#renderToolState();
+  }
+
+  /**
+   * Closes every sheet and floating panel
+   * @param {string} [except] id of a sheet to keep
+   */
+  closeAllSheets(except) {
+    for (const id of GameUI.SHEETS) {
+      if (id === except) continue;
+      const sheet = document.getElementById(id);
+      if (sheet) sheet.hidden = true;
+    }
+    this.closeAllPanels();
+    // On phones the inspector shares the bottom of the screen with the sheets
+    if (except !== 'info-panel' && window.innerWidth <= 768 && window.game?.selectedObject) {
+      window.game.selectObject(null);
+    }
+  }
+
+  /**
+   * Closes the top-most UI element (Escape key)
+   */
+  handleEscape() {
+    const help = document.getElementById('help-modal');
+    if (help && help.style.display !== 'none') {
+      this.toggleHelpModal();
+      return;
+    }
+    const openSheet = GameUI.SHEETS.some((id) => !document.getElementById(id)?.hidden);
+    const openPanel = [...document.querySelectorAll('.floating-panel')].some((panel) => panel.style.display !== 'none');
+    if (openSheet || openPanel) {
+      this.closeAllSheets('info-panel');
+    } else if (window.game?.selectedObject) {
+      window.game.selectObject(null);
+    } else if (this.activeToolId !== 'select') {
+      this.selectTool('select');
+    }
+    this.#renderToolState();
+  }
+
+  renderMenu() {
+    const list = document.getElementById('menu-list');
+    if (!list) return;
+    const level = window.gameState?.level ?? 1;
+    const unlocked = (feature) => window.levelUnlocks?.isUnlocked(feature, level) ?? true;
+    const lockLabel = (feature) => `<small class="menu-lock">${icon('lock')}Level ${window.levelUnlocks?.getUnlockLevel(feature)}</small>`;
+    const tint = {
+      box: '#ff9f0a', cart: '#0a84ff', bricks: '#ac8e68', bolt: '#ffd60a', target: '#ff453a', chart: '#bf5af2',
+      trend: '#30d158', columns: '#64d2ff', save: '#0a84ff', folder: '#5e5ce6', map: '#30d158', help: '#8e8e93',
+      education: '#ff9f0a', home: '#8e8e93'
+    };
+    const item = (id, iconName, label, feature) => {
+      const ok = !feature || unlocked(feature);
+      return `<button class="menu-item ${ok ? '' : 'locked'}" data-menu="${id}"><span class="menu-tile" style="--tile:${tint[iconName] ?? '#8e8e93'}">${icon(iconName)}</span><span class="menu-label">${label}</span>${ok ? icon('chevron', 'menu-chevron') : lockLabel(feature)}</button>`;
+    };
+    list.innerHTML = [
+      '<div class="menu-section-title">City</div>',
+      item('resources', 'box', 'Storage'),
+      item('market', 'cart', 'Market'),
+      item('materials', 'bricks', 'Buy Materials', 'material-shop'),
+      item('energy', 'bolt', 'Energy'),
+      item('goals', 'target', 'Goals'),
+      item('scores', 'chart', 'Scores'),
+      item('statistics', 'trend', 'Statistics', 'hq-statistics'),
+      item('policies', 'columns', 'Policies', 'hq-policy-panel'),
+      '<div class="menu-section-title">Game</div>',
+      item('save', 'save', 'Save'),
+      item('load', 'folder', 'Load'),
+      item('scenarios', 'map', 'Scenarios'),
+      item('help', 'help', 'How to Play'),
+      item('tutorial', 'education', 'Restart Tutorial'),
+      item('main-menu', 'home', 'Main Menu')
+    ].join('');
+  }
+
+  #menuAction(action, locked) {
+    if (locked) {
+      this.showHint('Unlocks at a higher level');
+      return;
+    }
+    this.closeSheet('menu-sheet');
+    switch (action) {
+      case 'resources': this.toggleResourcePanel(); break;
+      case 'market': this.openMarketPanel(); break;
+      case 'materials': this.openMaterialShop(); break;
+      case 'energy': this.openEnergyManagementPanel(); break;
+      case 'goals': this.toggleObjectivesPanel(); break;
+      case 'scores': this.openScoreSheet('wellbeing'); break;
+      case 'statistics': this.openStatisticsPanel(); break;
+      case 'policies': this.openSettingsPanel(); break;
+      case 'save': this.saveGame(); break;
+      case 'load': this.loadGame(); break;
+      case 'help': this.toggleHelpModal(); break;
+      case 'scenarios': window.scenarioSystem?.showScenarioSelection(); break;
+      case 'tutorial': this.restartTutorial(); break;
+      case 'main-menu':
+        if (confirm('Go back to the main menu? Your city will be saved.')) {
+          if (!window.tutorialState?.isActive) window.saveSystem?.saveGame();
+          location.reload();
+        }
+        break;
+    }
+  }
+
+  toggleResourcePanel() {
+    this.toggleSheet('resource-panel', () => this.updateResources(window.resourceManager));
+  }
+
+  toggleObjectivesPanel() {
+    this.toggleSheet('objectives-panel', () => this.renderObjectives());
+  }
+
+  /** Compatibility alias */
+  minimizeObjectivesPanel() {
+    this.closeSheet('objectives-panel');
+  }
+
+  renderObjectives() {
+    const content = document.getElementById('objectives-content');
+    const gameState = window.gameState;
+    const levelUnlocks = window.levelUnlocks;
+    if (!content || !gameState || !levelUnlocks) return;
+
+    const info = levelUnlocks.getLevelInfo(gameState.level) || {};
+    const goal = levelUnlocks.getNextGoal?.(gameState);
+    let html = '';
+    const scenario = window.scenarioSystem?.activeScenario;
+    if (scenario) {
+      const wins = (scenario.winConditions?.label ?? '').split(/s*•s*/).filter(Boolean);
+      html += `<div class="goal-card"><h3>${icon('map')}Scenario: ${scenario.title}</h3>`;
+      if (wins.length) html += `<div style="font-size:12px;color:var(--muted)">To win:</div><ul>${wins.map((w) => `<li>${w}</li>`).join('')}</ul>`;
+      if (scenario.loseConditions?.label) html += `<div style="font-size:12px;color:var(--danger)">You lose if: ${scenario.loseConditions.label}</div>`;
+      html += '</div>';
+    }
+    html += `<div class="goal-card"><h3>${icon('star')}Level ${gameState.level} – ${info.title ?? ''}</h3><div style="color:var(--muted);font-size:13px">${info.description ?? ''}</div></div>`;
+
+    if (goal) {
+      const nextInfo = levelUnlocks.getLevelInfo(goal.level) || {};
+      const unlocks = Object.entries(BUILDINGS)
+        .filter(([type]) => getUnlockLevel(type) === goal.level)
+        .map(([, b]) => `${b.emoji} ${b.name}`);
+      html += `<div class="goal-card"><h3>${icon('target')}Next: Level ${goal.level} – ${nextInfo.title ?? ''}</h3>`;
+      for (const item of goal.items) {
+        const pct = Math.max(0, Math.min(100, (item.current / item.target) * 100));
+        html += `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>${item.emoji} ${item.label}</span><span>${Math.round(item.current)} / ${item.target}</span></div>
+          <div class="goal-progress"><div style="width:${pct}%"></div></div>`;
+      }
+      if (goal.hints?.length) html += `<div style="font-size:12px;color:var(--muted);margin-top:8px">How to get there:</div><ul>${goal.hints.map((h) => `<li>${h}</li>`).join('')}</ul>`;
+      if (unlocks.length) html += `<div style="font-size:12px;color:var(--muted);margin-top:8px">Unlocks: ${unlocks.join(', ')}</div>`;
+      html += '</div>';
+    } else {
+      html += `<div class="goal-card"><h3>${icon('trophy')}Highest level reached</h3>Keep every score high and close all material loops.</div>`;
+    }
+    content.innerHTML = html;
+  }
+
+  /**
+   * Shows what raises or lowers a score
+   * @param {string} index
+   */
+  openScoreSheet(index = 'wellbeing') {
+    this.#scoreIndex = index;
+    this.closeAllSheets('score-sheet');
+    this.#renderScoreSheet();
+    document.getElementById('score-sheet').hidden = false;
+    window.tutorialState?.onPlayerAction?.('open-sheet', 'score-sheet');
+  }
+
+  #renderScoreSheet() {
+    const body = document.getElementById('score-sheet-body');
+    const scoring = window.scoringSystem;
+    if (!body || !scoring) return;
+    const meta = {
+      wellbeing: { emoji: 'smile', name: 'Wellbeing', hint: 'Homes with road + power, parks, shops and a reliable power grid make citizens happy.' },
+      education: { emoji: 'education', name: 'Education', hint: 'Schools and awareness centers raise education. Upgrading them helps even more.' },
+      health: { emoji: 'heart', name: 'Health', hint: 'Hospitals, parks and clean water raise health. Heavy industry, waste and pollution lower it.' },
+      sustainability: { emoji: 'leaf', name: 'Sustainability', hint: 'Clean energy, recycling centers, sorting plants and actually recycling waste raise it. Factories lower it.' },
+      pollution: { emoji: 'factory', name: 'Pollution', hint: 'Waste that is not recycled leaks into the city. Recycle, sort and burn waste for energy to bring it down.' }
+    };
+    const index = meta[this.#scoreIndex] ? this.#scoreIndex : 'wellbeing';
+    const m = meta[index];
+    const tabs = ['wellbeing', 'education', 'health', 'sustainability']
+      .map((key) => `<button class="build-tab ${key === index ? 'active' : ''}" data-score-tab="${key}">${icon(meta[key].emoji)}<span>${meta[key].name}</span></button>`)
+      .join('');
+
+    let html = `<div class="score-tabs">${tabs}</div>`;
+    if (index === 'pollution') {
+      const value = Math.round(window.globalPollution?.totalPollution || 0);
+      html += `<div class="score-big">${icon(m.emoji)}${value}</div><p class="score-hint">${m.hint}</p>`;
+    } else {
+      const value = Math.round(scoring[index] ?? 0);
+      const target = Math.round(scoring.targets?.[index] ?? value);
+      const trend = target > value ? `rising to ${target}` : target < value ? `falling to ${target}` : 'stable';
+      html += `<div class="score-big" style="color:${ScoringSystem.getScoreColor(value)}">${icon(m.emoji)}${value}</div>
+        <div style="color:var(--muted);font-size:13px;margin-bottom:8px">${m.name} is ${trend}</div>`;
+      for (const row of scoring.breakdown?.[index] ?? []) {
+        const cls = row.value >= 0 ? 'pos' : 'neg';
+        html += `<div class="score-row"><span>${row.label}</span><span class="${cls}">${row.value > 0 && row.label !== 'Base' ? '+' : ''}${row.value}</span></div>`;
+      }
+      html += `<p class="score-hint">${icon('bulb')}${m.hint}</p>`;
+      html += `<p class="score-hint">${icon('star')}Management score: <b>${Math.round(scoring.managementScore)}</b> (grows over time when all scores are high)</p>`;
+    }
+    body.innerHTML = html;
+  }
+
+  // ───────────────────────────── Inspector ─────────────────────────────
+
+  /**
+   * Shows the selected building (or hides the inspector)
+   * @param {SimObject | null} object
+   */
+  updateInfoPanel(object) {
+    const panel = document.getElementById('info-panel');
+    const content = document.getElementById('info-content');
+    if (!panel || !content) return;
+
+    if (!object) {
+      panel.hidden = true;
+      content.innerHTML = '';
+      this.#inspected = null;
+      this.#applyHighlights();
+      return;
+    }
+
+    const isNew = this.#inspected !== object;
+    if (!isNew) {
+      // Don't rebuild while the player is using a control inside or confirming a demolish
+      const active = document.activeElement;
+      if (active && content.contains(active) && active.matches('input, select, textarea')) return;
+      if (performance.now() < this.#demolishArmedUntil) return;
+    }
+
+    this.#inspected = object;
+    const scroll = content.scrollTop;
+    const info = getBuildingInfo(object.type);
+    const title = object.isPlayerHouse ? 'City Hall' : (info?.name ?? getBuildingName(object.type));
+    const thumb = object.isPlayerHouse ? 'residential' : object.type;
+    document.getElementById('info-title').innerHTML = `<span class="info-thumb"><img src="/images/buildings/${thumb}.webp" alt=""></span><span>${title}</span>`;
+
+    let html = '';
+    const status = object.getStatusInfo?.();
+    if (status) {
+      html += `<div class="info-status ${status.ok ? '' : 'bad'}">${icon(status.ok ? 'check-circle' : 'warning')}<span>${stripEmoji(status.text)}</span></div>`;
+    }
+    if (info?.description && !object.isPlayerHouse) {
+      html += `<div style="font-size:13px;color:var(--muted);margin-bottom:6px">${info.description}</div>`;
+    }
+    html += object.toHTML?.() ?? '';
+    if (!object.isPlayerHouse && window.game?.city) {
+      const refund = window.game.city.getDemolishRefund(object.x, object.y);
+      html += `<div class="inspector-actions"><button class="danger" data-action="demolish">${icon('trash')}Demolish${refund ? ` (+${formatMoney(refund)})` : ''}</button></div>`;
+    }
+    content.innerHTML = html;
+
+    if (isNew) {
+      this.closeAllSheets('info-panel');
+      content.scrollTop = 0;
+    } else {
+      content.scrollTop = scroll;
+    }
+    panel.hidden = false;
+    this.#applyHighlights();
+  }
+
+  /** Compatibility no-op (player house buttons use inline handlers) */
+  attachPlayerHouseButtonListeners() {}
+
+  #inspectorDemolish(button) {
+    const object = this.#inspected;
+    const game = window.game;
+    if (!object || !game?.city) return;
+    if (button.dataset.armed !== '1') {
+      button.dataset.armed = '1';
+      button.innerHTML = `${icon('warning')}Tap again to demolish`;
+      this.#demolishArmedUntil = performance.now() + 3000;
+      setTimeout(() => {
+        if (button.isConnected && button.dataset.armed === '1') {
+          button.dataset.armed = '';
+          button.innerHTML = `${icon('trash')}Demolish`;
+        }
+      }, 3000);
+      return;
+    }
+    this.#demolishArmedUntil = 0;
+    const name = getBuildingName(object.type);
+    const result = game.city.bulldoze(object.x, object.y);
+    if (result.ok) {
+      game.selectObject(null);
+      game.shadowsDirty = true;
+      game.calculateScoresNow();
+      this.showHint(`Demolished ${name}${result.refund ? ` · +${formatMoney(result.refund)}` : ''}`);
+    } else if (result.message) {
+      this.showNotification('Can’t demolish', result.message, 'warning');
+    }
+  }
+
+  getBuildingDisplayName(type) {
+    return getBuildingName(type);
+  }
+
+  /** Energy produced in the last tick */
+  calculateEnergyProduction() {
+    return Math.round(window.game?.city?.energyStats?.produced ?? 0);
+  }
+
+  /** Energy needed by all connected buildings */
+  calculateEnergyConsumption() {
+    return Math.round(window.game?.city?.energyStats?.demand ?? 0);
+  }
+
+  // ───────────────────────────── Floating panels ─────────────────────────────
+
+  getOrCreatePanel(id, title) {
+    for (const sheetId of GameUI.SHEETS) {
+      const sheet = document.getElementById(sheetId);
+      if (sheet) sheet.hidden = true;
+    }
+    if (window.innerWidth <= 768 && window.game?.selectedObject) window.game.selectObject(null);
+
+    let panel = document.getElementById(id);
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = id;
+      panel.className = 'floating-panel';
+      panel.style.display = 'none';
+      document.getElementById('ui').appendChild(panel);
+    }
+
+    let header = panel.querySelector('.panel-header');
+    if (!header) {
+      header = document.createElement('div');
+      header.className = 'panel-header';
+      panel.insertBefore(header, panel.firstChild);
+    }
+    header.innerHTML = `<span>${title}</span><button class="panel-close" title="Close" onclick="ui.closePanel('${id}')">✕</button>`;
+    this.#renderToolState();
+    window.tutorialState?.onPlayerAction?.('open-panel', id);
+    return panel;
+  }
+
+  closePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    if (panel) panel.style.display = 'none';
+  }
+
+  closeAllPanels() {
+    document.querySelectorAll('.floating-panel').forEach((panel) => {
+      panel.style.display = 'none';
+    });
+  }
+
+  /** Panels are positioned by CSS now (sheet on phones, card on desktop) */
+  initPanelDrag() {}
+
+  /** Compatibility no-op */
+  initResourcePanelDrag() {}
+
+  // ───────────────────────────── Notifications ─────────────────────────────
+
+  /**
+   * Shows a toast. Identical messages within a few seconds are merged.
+   * @param {string} title
+   * @param {string} message
+   * @param {'info'|'success'|'warning'|'error'} type
+   */
+  showNotification(title, message = '', type = 'info') {
+    const key = `${title}|${message}`;
+    const now = performance.now();
+    if ((this.#recentToasts.get(key) ?? -Infinity) > now - 4000) return;
+    this.#recentToasts.set(key, now);
+    if (this.#recentToasts.size > 50) this.#recentToasts.clear();
+    const toastIcon = { success: 'check-circle', warning: 'warning', error: 'error', info: 'info' }[type] ?? 'info';
+    this.#pushToast(`${icon(toastIcon, 'toast-icon')}<div class="toast-body"><b>${stripEmoji(String(title ?? ''))}</b>${message ? `<span>${stripEmoji(String(message))}</span>` : ''}</div>`, type, type === 'error' ? 4500 : 3500);
+  }
+
+  /**
+   * Small, short-lived message
+   * @param {string} text
+   */
+  showHint(text) {
+    const key = `hint|${text}`;
+    const now = performance.now();
+    if ((this.#recentToasts.get(key) ?? -Infinity) > now - 1200) return;
+    this.#recentToasts.set(key, now);
+    this.#pushToast(`<div class="toast-body"><span>${stripEmoji(String(text))}</span></div>`, "hint", 1800);
+  }
+
+  #pushToast(html, type, duration) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = html;
+    toast.addEventListener('click', () => this.#dismissToast(toast));
+    container.appendChild(toast);
+    while (container.children.length > 3) container.firstElementChild.remove();
+    setTimeout(() => this.#dismissToast(toast), duration);
+  }
+
+  #dismissToast(toast) {
+    if (!toast.isConnected || toast.classList.contains('leaving')) return;
+    toast.classList.add('leaving');
+    setTimeout(() => toast.remove(), 260);
+  }
+
+  // ───────────────────────────── Help, save, level up ─────────────────────────────
+
+  toggleHelpModal() {
+    const modal = document.getElementById('help-modal');
+    if (!modal) return;
+    const opening = modal.style.display === 'none' || modal.style.display === '';
+    modal.style.display = opening ? 'flex' : 'none';
+    if (opening) {
+      this.#pausedBeforeHelp = this.isPaused;
+      this.setPaused(true);
+    } else {
+      this.setPaused(this.#pausedBeforeHelp);
+    }
+  }
+
+  toggleScenarioObjectives() {
+    const body = document.getElementById('scenario-objectives-body');
+    const arrow = document.getElementById('scenario-objectives-toggle');
+    if (!body) return;
+    const hidden = body.style.display === 'none';
+    body.style.display = hidden ? '' : 'none';
+    if (arrow) arrow.textContent = hidden ? '▼' : '▲';
+  }
+
+  loadGame() {
+    if (!window.saveSystem?.hasSaveData()) {
+      this.showNotification('Nothing to load', 'There is no saved city yet.', 'info');
+      return;
+    }
+    if (!confirm('Load your saved city? Progress since the last save will be lost.')) return;
+    sessionStorage.setItem('circularworld-autocontinue', '1');
+    location.reload();
+  }
+
+  onLevelUp(newLevel, oldLevel) {
+    if (!document.getElementById('build-menu')?.hidden) this.renderBuildMenu();
+    this.updateGameState(window.gameState);
+    this.showLevelUpModal(newLevel);
+  }
+
+  /** Compatibility: the build menu shows locks itself */
+  updateToolbarVisibility() {
+    if (!document.getElementById('build-menu')?.hidden) this.renderBuildMenu();
+  }
+
+  // ───────────────────────────── Tutorial ─────────────────────────────
+
+  showTutorialPanel() {
+    const panel = document.getElementById('tutorial-panel');
+    if (panel) panel.hidden = false;
+    document.body.classList.add('tutorial-on');
+  }
+
+  hideTutorialPanel() {
+    const panel = document.getElementById('tutorial-panel');
+    if (panel) panel.hidden = true;
+    document.body.classList.remove('tutorial-on');
+    this.setTutorialHighlight([]);
+    this.updateGameState(window.gameState);
+  }
+
+  toggleTutorialMinimize(force) {
+    const panel = document.getElementById('tutorial-panel');
+    if (!panel) return;
+    const collapsed = force ?? !panel.classList.contains('collapsed');
+    panel.classList.toggle('collapsed', collapsed);
+    const button = document.getElementById('tutorial-collapse-btn');
+    if (button) button.textContent = collapsed ? '+' : '–';
+  }
+
+  /**
+   * @param {{ title: string, text: string, task?: string, button?: string, check?: Function, highlight?: string[] }} step
+   * @param {number} index
+   * @param {number} total
+   */
+  updateTutorialPanel(step, index = 0, total = 1) {
+    if (!step) return;
+    const $ = (id) => document.getElementById(id);
+    $('tutorial-step-count').textContent = `Tutorial · step ${index + 1} of ${total}`;
+    $('tutorial-progress-bar').style.width = `${Math.round((index / Math.max(1, total - 1)) * 100)}%`;
+    $('tutorial-title').textContent = stripEmoji(step.title);
+    $('tutorial-text').innerHTML = step.text;
+    const task = $('tutorial-task');
+    task.innerHTML = step.task ? `${icon('arrow')}<span>${stripEmoji(step.task)}</span>` : '';
+    task.classList.remove('done');
+    const next = $('tutorial-next-btn');
+    next.hidden = !!step.check;
+    next.textContent = step.button || 'Next';
+    this.toggleTutorialMinimize(false);
+    this.showTutorialPanel();
+    this.setTutorialHighlight(step.highlight || []);
+  }
+
+  /**
+   * Marks the current tutorial task as done
+   */
+  setTutorialTaskDone() {
+    const task = document.getElementById('tutorial-task');
+    if (task && task.textContent) {
+      task.classList.add('done');
+      task.querySelector('.icon')?.replaceWith(document.createRange().createContextualFragment(icon('check-circle')));
+    }
+  }
+
+  /**
+   * Shows a small hint under the tutorial task (null hides it)
+   * @param {string | null} text
+   */
+  setTutorialHint(text) {
+    const element = document.getElementById('tutorial-hint');
+    if (!element) return;
+    element.innerHTML = text ? `${icon('bulb')}<span>${stripEmoji(text)}</span>` : '';
+    element.hidden = !text;
+  }
+
+  /**
+   * Pulses the given elements
+   * @param {string[]} selectors
+   */
+  setTutorialHighlight(selectors) {
+    this.#highlightSelectors = selectors || [];
+    this.#applyHighlights();
+  }
+
+  #applyHighlights() {
+    document.querySelectorAll('.tutorial-highlight').forEach((el) => el.classList.remove('tutorial-highlight'));
+    for (const selector of this.#highlightSelectors) {
+      document.querySelectorAll(selector).forEach((el) => el.classList.add('tutorial-highlight'));
+    }
+  }
+
+  nextTutorialStep() {
+    window.tutorialState?.next();
+  }
+
+  restartTutorial() {
+    if (!confirm('Restart the tutorial? Your city stays as it is.')) return;
+    this.closeAllSheets();
+    window.tutorialState?.start();
+  }
+
+  /** The tutorial guides instead of locking buttons */
+  lockToolbar() {}
+
+  unlockToolbar() {}
+
 }
 
 window.ui = new GameUI();
 
-// Initialize resource panel drag when DOM is ready
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    window.ui.initResourcePanelDrag();
-    const objectivesPanel = document.getElementById('objectives-panel');
-    if (objectivesPanel) window.ui.initPanelDrag(objectivesPanel);
-  });
+  document.addEventListener('DOMContentLoaded', () => window.ui.init());
 } else {
-  window.ui.initResourcePanelDrag();
-  const objectivesPanel = document.getElementById('objectives-panel');
-  if (objectivesPanel) window.ui.initPanelDrag(objectivesPanel);
+  window.ui.init();
 }

@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { SimModule } from './buildings/modules/simModule';
 
-const SELECTED_COLOR = 0xaaaa55;
-const HIGHLIGHTED_COLOR = 0x555555;
+const SELECTED_COLOR = 0x777722;
+const HIGHLIGHTED_COLOR = 0x444444;
 
 export class SimObject extends THREE.Object3D {
   /**
-   * @type {THREE.Mesh?}
+   * @type {THREE.Object3D?}
    */
   #mesh = null;
   /**
@@ -15,8 +14,18 @@ export class SimObject extends THREE.Object3D {
    */
   #worldPos = new THREE.Vector3();
 
+  #selected = false;
+  #focused = false;
+
   /**
-   * @param {number} x The x-coordinate of the object 
+   * Emissive color used when the object is neither selected nor focused
+   * (e.g. the golden glow of the City Hall)
+   * @type {number}
+   */
+  baseEmissive = 0;
+
+  /**
+   * @param {number} x The x-coordinate of the object
    * @param {number} y The y-coordinate of the object
    */
   constructor(x = 0, y = 0) {
@@ -28,80 +37,120 @@ export class SimObject extends THREE.Object3D {
 
   get x() {
     this.getWorldPosition(this.#worldPos);
-    return Math.floor(this.#worldPos.x);
+    return Math.round(this.#worldPos.x);
   }
 
   get y() {
     this.getWorldPosition(this.#worldPos);
-    return Math.floor(this.#worldPos.z);
+    return Math.round(this.#worldPos.z);
   }
 
   /**
-   * @type {THREE.Mesh?}
+   * @type {THREE.Object3D?}
    */
   get mesh() {
     return this.#mesh;
-  } 
+  }
 
   /**
-   * @type {THREE.Mesh} value
+   * Replaces the visual representation of this object.
+   * Only the old mesh is cleaned up - the simulation state is untouched.
+   * @param {THREE.Object3D?} value
    */
   setMesh(value) {
-    // Remove resources for existing mesh
+    if (this.#mesh === value) return;
+
     if (this.#mesh) {
-      this.dispose();
+      this.#disposeMesh(this.#mesh);
       this.remove(this.#mesh);
     }
 
     this.#mesh = value;
 
-    // Add to scene graph
     if (this.#mesh) {
       this.add(this.#mesh);
+      this.#applyEmission();
     }
+
+    if (window.game) window.game.shadowsDirty = true;
   }
 
   /**
    * Updates the state of this object by one simulation step
-   * @param {City} city 
+   * @param {any} city
    */
   simulate(city) {
     // Override in subclass
   }
 
+  /**
+   * @param {boolean} value
+   */
   setSelected(value) {
-    if (value) {
-      this.#setMeshEmission(SELECTED_COLOR);
-    } else {
-      this.#setMeshEmission(0);
-    }
-  }
-
-  setFocused(value) {
-    if (value) {
-      this.#setMeshEmission(HIGHLIGHTED_COLOR);
-    } else {
-      this.#setMeshEmission(0);
-    }
+    this.#selected = !!value;
+    this.#applyEmission();
   }
 
   /**
-   * Sets the emission color of the mesh 
-   * @param {number} color 
+   * @param {boolean} value
    */
-  #setMeshEmission(color) {
-    if (!this.mesh) return;
-    this.mesh.traverse((obj) => obj.material?.emissive?.setHex(color));
+  setFocused(value) {
+    this.#focused = !!value;
+    this.#applyEmission();
+  }
+
+  /**
+   * Re-applies the highlight state (call after changing baseEmissive)
+   */
+  refreshHighlight() {
+    this.#applyEmission();
+  }
+
+  #applyEmission() {
+    if (!this.#mesh) return;
+    const color = this.#selected ? SELECTED_COLOR : this.#focused ? HIGHLIGHTED_COLOR : this.baseEmissive;
+    this.#mesh.traverse((obj) => {
+      const material = obj.material;
+      if (!material) return;
+      if (Array.isArray(material)) {
+        material.forEach((m) => m.emissive?.setHex(color));
+      } else {
+        material.emissive?.setHex(color);
+      }
+    });
+  }
+
+  /**
+   * Frees the GPU resources owned by a mesh. Geometry is shared with the
+   * model templates, so only the per-instance materials are disposed.
+   * @param {THREE.Object3D} mesh
+   */
+  #disposeMesh(mesh) {
+    mesh.traverse((obj) => {
+      const material = obj.material;
+      if (!material) return;
+      if (Array.isArray(material)) {
+        material.forEach((m) => m.dispose());
+      } else {
+        material.dispose();
+      }
+    });
   }
 
   /**
    * Handles any clean up needed before an object is removed
    */
   dispose() {
-    this.#mesh.traverse((obj) => {
-      if (obj.material) {
-        obj.material?.dispose();
-      }
-    })
+    if (this.#mesh) {
+      this.#disposeMesh(this.#mesh);
+    }
+  }
+
+  /**
+   * Returns an HTML representation of this object
+   * @returns {string}
+   */
+  toHTML() {
+    return '';
   }
 }

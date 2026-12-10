@@ -30,9 +30,11 @@ export class Vehicle extends SimObject {
 
     this.updateWorldPositions();
 
-    const types = Object.entries(models)
-    .filter(x => x[1].type === 'vehicle')
-    .map(x => x[0]);
+    // Prefer vehicle models that are already downloaded
+    let types = window.assetManager.getLoadedModelNames('vehicle');
+    if (types.length === 0) {
+      types = Object.entries(models).filter(x => x[1].type === 'vehicle').map(x => x[0]);
+    }
 
     const i = Math.floor(types.length * Math.random());
 

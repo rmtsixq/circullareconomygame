@@ -14,6 +14,7 @@ export class AwarenessCenter extends Building {
 
   constructor(x, y) {
     super(x, y);
+    this.power.required = this.energyConsumption;
     this.name = 'Circular Awareness Center';
 
     this.jobs = {

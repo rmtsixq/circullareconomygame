@@ -186,32 +186,9 @@ export class ResourceManager {
    * Reset to initial state
    */
   reset() {
-    this.resources = {
-      'raw-fabric': 50,
-      'raw-plastic': 30,
-      'raw-metal': 20,
-      'raw-electronics': 15,
-      'raw-glass': 10,
-      'clothing': 0,
-      'sports-gear': 0,
-      'smartphone': 0,
-      'laptop': 0,
-      'steel-beam': 0,
-      'steel-structure': 0,
-      'electric-car': 0,
-      'electric-bike': 0,
-      'fertilizer': 0,
-      'compost': 0,
-      'textile-waste': 0,
-      'e-waste': 0,
-      'scrap-metal': 0,
-      'plastic-waste': 0,
-      'organic-waste': 0,
-      'recycled-fabric': 0,
-      'recycled-metal': 0,
-      'recycled-plastic': 0,
-      'recycled-electronics': 0
-    };
+    const fresh = new ResourceManager();
+    this.resources = fresh.resources;
+    this.limits = fresh.limits;
     this.updateUI();
   }
 }

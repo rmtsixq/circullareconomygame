@@ -1,0 +1,95 @@
+3D model credits
+================
+
+These models were converted to compressed .glb files so the game loads faster.
+Their original licenses still apply.
+
+------------------------------------------------------------
+File in this game: models/factory_-_low_poly.glb
+
+Model Information:
+* title:	Factory - Low Poly
+* source:	https://sketchfab.com/3d-models/factory-low-poly-0b456e21f1484c5892cc938f140072b5
+* author:	Jimmy Johansson (https://sketchfab.com/Jimmy_Johansson)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Factory - Low Poly" (https://sketchfab.com/3d-models/factory-low-poly-0b456e21f1484c5892cc938f140072b5) by Jimmy Johansson (https://sketchfab.com/Jimmy_Johansson) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+------------------------------------------------------------
+File in this game: models/gravity_dam.glb
+
+Model Information:
+* title:	Gravity Dam
+* source:	https://sketchfab.com/3d-models/gravity-dam-d761a8b4ee184839912d41aefe6f096d
+* author:	USACE Sacramento District (https://sketchfab.com/usacesacramento)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Gravity Dam" (https://sketchfab.com/3d-models/gravity-dam-d761a8b4ee184839912d41aefe6f096d) by USACE Sacramento District (https://sketchfab.com/usacesacramento) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+------------------------------------------------------------
+File in this game: models/low_poly_factory.glb
+
+Model Information:
+* title:	Low Poly Factory
+* source:	https://sketchfab.com/3d-models/low-poly-factory-a5e53371d0804162bd45cf05956da358
+* author:	Fishboe (https://sketchfab.com/ministephen)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Low Poly Factory" (https://sketchfab.com/3d-models/low-poly-factory-a5e53371d0804162bd45cf05956da358) by Fishboe (https://sketchfab.com/ministephen) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+------------------------------------------------------------
+File in this game: models/low_poly_farm.glb
+
+Model Information:
+* title:	Low Poly Farm
+* source:	https://sketchfab.com/3d-models/low-poly-farm-4ee929f6f461470f9e97f8f0e5c004e1
+* author:	BConnolly (https://sketchfab.com/BConnolly)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Low Poly Farm" (https://sketchfab.com/3d-models/low-poly-farm-4ee929f6f461470f9e97f8f0e5c004e1) by BConnolly (https://sketchfab.com/BConnolly) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+
+------------------------------------------------------------
+File in this game: models/low_poly_wind_turbine.glb
+
+Model Information:
+* title:	Low Poly Wind Turbine
+* source:	https://sketchfab.com/3d-models/low-poly-wind-turbine-84f082f7a05b4df09e7bb6e0a62d127e
+* author:	Hossein Taj Teymori (https://sketchfab.com/hosseintajteymori)
+
+Model License:
+* license type:	CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)
+* requirements:	Author must be credited. Modified versions must have the same license. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Low Poly Wind Turbine" (https://sketchfab.com/3d-models/low-poly-wind-turbine-84f082f7a05b4df09e7bb6e0a62d127e) by Hossein Taj Teymori (https://sketchfab.com/hosseintajteymori) licensed under CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)
+
+------------------------------------------------------------
+File in this game: models/soler_panel_setup.glb
+
+Model Information:
+* title:	soler panel setup
+* source:	https://sketchfab.com/3d-models/soler-panel-setup-087f976a313f401da2d38f0df73905ff
+* author:	kking88gb (https://sketchfab.com/kking88gb)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "soler panel setup" (https://sketchfab.com/3d-models/soler-panel-setup-087f976a313f401da2d38f0df73905ff) by kking88gb (https://sketchfab.com/kking88gb) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

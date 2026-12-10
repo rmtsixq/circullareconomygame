@@ -122,17 +122,7 @@
         console.log('All buildings unlocked! Level set to 6.');
       },
       skipTutorial: () => {
-        if (window.tutorialState) {
-          window.tutorialState.isActive = false;
-          window.tutorialState.currentStep = -1;
-          window.tutorialState.allowedActions.clear();
-          if (window.ui && typeof window.ui.hideTutorialPanel === 'function') {
-            window.ui.hideTutorialPanel();
-          }
-          if (window.ui && typeof window.ui.unlockToolbar === 'function') {
-            window.ui.unlockToolbar();
-          }
-        }
+        window.tutorialState?.stop?.();
         if (window.scenarioSystem) {
           window.scenarioSystem.showScenarioSelection();
         }
@@ -701,28 +691,13 @@
       },
 
       setSimSpeed(ms) {
-        // Clear existing intervals and set new ones
-        // We need to find and replace the simulate interval
-        // Since we can't easily access the interval ID, we'll hijack the simulate
-        if (window.game) {
-          // Store original sim function
-          if (!window.game._devOrigSimBound) {
-            window.game._devOrigSimBound = window.game.simulate.bind(window.game);
-          }
-          // Clear any dev interval
-          if (this.simInterval) clearInterval(this.simInterval);
-          // Set new interval
-          this.simInterval = setInterval(window.game._devOrigSimBound, parseInt(ms));
-          console.log(`Sim speed: ${ms}ms per tick`);
-        }
+        // The game loop owns the simulation – just pick the closest speed
+        const value = parseInt(ms, 10) || 3000;
+        window.game?.setSpeed(value <= 1000 ? 4 : value <= 2000 ? 2 : 1);
       },
 
       selectTool(type) {
-        if (window.ui) {
-          window.ui.activeToolId = type;
-          // Update toolbar UI
-          document.querySelectorAll('.ui-button').forEach(b => b.classList.remove('selected'));
-        }
+        window.ui?.selectTool(type);
       },
 
       refreshUI() {

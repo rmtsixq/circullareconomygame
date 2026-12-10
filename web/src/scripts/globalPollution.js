@@ -9,7 +9,8 @@ export class GlobalPollution {
       'textile-waste': 0,
       'e-waste': 0,
       'scrap-metal': 0,
-      'organic-waste': 0
+      'organic-waste': 0,
+      'plastic-waste': 0
     };
     
     // Total pollution percentage (0-100)
@@ -81,75 +82,45 @@ export class GlobalPollution {
   }
   
   /**
-   * Apply penalties based on pollution level
-   * @param {number} currentTick 
+   * Updates the pollution warnings. The actual effect on the city
+   * (lower health and sustainability) is applied by the scoring system.
+   * @param {number} currentTick
    */
   applyPenalties(currentTick) {
     if ((currentTick - this.lastPenaltyTick) < this.penaltyCheckInterval) {
       return;
     }
     this.lastPenaltyTick = currentTick;
-    
-    const level = this.getLevel();
-    
-    // Reset penalties
+
     this.activePenalties = {
-      circularScore: false,
-      xpReduction: false,
-      marketPrices: false,
-      eventTriggered: false
+      circularScore: this.totalPollution >= 50,
+      xpReduction: this.totalPollution >= 75,
+      marketPrices: this.totalPollution >= 90,
+      eventTriggered: this.totalPollution >= 100
     };
-    
-    // Apply penalties based on level
-    if (this.totalPollution >= 50) {
-      // Circular Score penalty
-      this.activePenalties.circularScore = true;
-      if (window.gameState) {
-        // Reduce circular score growth rate
-        window.gameState.circularScoreMultiplier = Math.max(0.5, 1 - (this.totalPollution / 100));
-      }
-    }
-    
-    if (this.totalPollution >= 75) {
-      // XP reduction
-      this.activePenalties.xpReduction = true;
-      if (window.gameState) {
-        window.gameState.xpMultiplier = 0.75; // -25% XP
-      }
-    }
-    
-    if (this.totalPollution >= 90) {
-      // Market price reduction
-      this.activePenalties.marketPrices = true;
-      // Market prices will be reduced in UI
-    }
-    
+
     if (this.totalPollution >= 100) {
-      // Trigger event/ceza
-      this.activePenalties.eventTriggered = true;
       this.triggerPollutionEvent();
-    }
-    
-    // Apply bonuses for low pollution
-    if (this.totalPollution < 20 && window.gameState) {
-      // Bonus XP for clean city
-      window.gameState.xpMultiplier = 1.1; // +10% XP
+    } else if (this.totalPollution >= 75) {
+      window.ui?.showNotification(
+        '🏭 Pollution is high',
+        'Unrecycled waste is leaking into the city and hurting health. Recycle more.',
+        'warning'
+      );
     }
   }
-  
+
   /**
    * Trigger pollution event
    */
   triggerPollutionEvent() {
-    if (window.ui) {
-      window.ui.showNotification(
-        '⚠️ Kirlilik Uyarısı!',
-        'Şehir kirliliği maksimum seviyeye ulaştı! Acil önlem alın.',
-        'error'
-      );
-    }
+    window.ui?.showNotification(
+      '⚠️ Pollution alert!',
+      'City pollution is at its maximum! Recycle waste and build sorting plants right away.',
+      'error'
+    );
   }
-  
+
   /**
    * Natural pollution decay (slow reduction over time)
    */

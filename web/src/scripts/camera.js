@@ -1,196 +1,203 @@
 import * as THREE from 'three';
 
-// -- Constants --
 const DEG2RAD = Math.PI / 180.0;
-const RIGHT_MOUSE_BUTTON = 2;
 
-// Camera constraints
+// World units visible vertically when zoom = 1
 const CAMERA_SIZE = 5;
-const MIN_CAMERA_RADIUS = 0.1;
-const MAX_CAMERA_RADIUS = 5;
-const MIN_CAMERA_ELEVATION = 45;
-const MAX_CAMERA_ELEVATION = 45;
+const MIN_ZOOM = 0.12;
+const MAX_ZOOM = 3.5;
+// Fixed isometric-style pitch
+const ELEVATION = 45;
+// Speed of the animated 90° rotation (degrees per second)
+const ROTATION_SPEED = 360;
 
-// Camera sensitivity
-const AZIMUTH_SENSITIVITY = 0.2;
-const ELEVATION_SENSITIVITY = 0.2;
-const ZOOM_SENSITIVITY = 0.002;
-const PAN_SENSITIVITY = -0.01;
-const TOUCH_ZOOM_SENSITIVITY = 0.005;
-const TOUCH_PAN_SENSITIVITY = -0.01;
+const GROUND_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
-
+/**
+ * Orthographic city camera.
+ * All movement is expressed in screen pixels so the map follows the finger/mouse 1:1.
+ */
 export class CameraManager {
-  constructor() {
-    const aspect = window.ui.gameWindow.clientWidth / window.ui.gameWindow.clientHeight;
+  /**
+   * @param {HTMLElement} element Element that contains the canvas
+   */
+  constructor(element) {
+    this.element = element;
 
+    const aspect = this.#aspect;
     this.camera = new THREE.OrthographicCamera(
       (CAMERA_SIZE * aspect) / -2,
       (CAMERA_SIZE * aspect) / 2,
       CAMERA_SIZE / 2,
       CAMERA_SIZE / -2, 1, 1000);
     this.camera.layers.enable(1);
-    
-    this.cameraOrigin = new THREE.Vector3(8, 0, 8);
-    this.cameraRadius = 0.5;
-    this.cameraAzimuth = 225;
-    this.cameraElevation = 45;
+
+    this.cameraOrigin = new THREE.Vector3(9.5, 0, 9.5);
+    this.zoom = 0.5;
+    this.azimuth = 225;
+    this.targetAzimuth = 225;
+    this.elevation = ELEVATION;
+    this.bounds = { min: -1, max: 20 };
+
+    this.raycaster = new THREE.Raycaster();
+    this._ndc = new THREE.Vector2();
+
+    /** Incremented every time the view changes (used to refresh hover state) */
+    this.version = 0;
 
     this.updateCameraPosition();
+  }
 
-    window.ui.gameWindow.addEventListener('wheel', this.onMouseScroll.bind(this), false);
-    window.ui.gameWindow.addEventListener('mousedown', this.onMouseMove.bind(this), false);
-    window.ui.gameWindow.addEventListener('mousemove', this.onMouseMove.bind(this), false);
-
-    // Touch support
-    window.ui.gameWindow.addEventListener('touchstart', this.onTouchStart.bind(this), { passive: false });
-    window.ui.gameWindow.addEventListener('touchmove', this.onTouchMove.bind(this), { passive: false });
-    window.ui.gameWindow.addEventListener('touchend', this.onTouchEnd.bind(this), { passive: false });
-    
-    this.lastTouchX = 0;
-    this.lastTouchY = 0;
-    this.lastTouchDistance = 0;
+  get #aspect() {
+    const width = this.element.clientWidth || window.innerWidth;
+    const height = this.element.clientHeight || window.innerHeight;
+    return width / Math.max(1, height);
   }
 
   /**
-    * Applies any changes to camera position/orientation
-    */
+   * Limits panning to the city area
+   * @param {number} citySize
+   */
+  setCitySize(citySize) {
+    this.bounds = { min: -1, max: citySize };
+  }
+
+  /**
+   * Centers the camera on a tile and picks a zoom that fits the screen
+   * @param {number} x
+   * @param {number} z
+   * @param {number} visibleUnits Approximate number of world units visible on the narrow screen side
+   */
+  focusOn(x, z, visibleUnits = this.defaultVisibleUnits) {
+    this.cameraOrigin.set(x, 0, z);
+    this.zoom = THREE.MathUtils.clamp(CAMERA_SIZE * Math.min(1, this.#aspect) / visibleUnits, MIN_ZOOM, MAX_ZOOM);
+    this.updateCameraPosition();
+  }
+
+  /**
+   * How many world units fit across the screen by default (closer on phones)
+   * @type {number}
+   */
+  get defaultVisibleUnits() {
+    return Math.min(window.innerWidth, window.innerHeight) < 600 ? 6.5 : 9;
+  }
+
+  /**
+   * Applies any changes to camera position/orientation
+   */
   updateCameraPosition() {
-    this.camera.zoom = this.cameraRadius;
-    this.camera.position.x = 100 * Math.sin(this.cameraAzimuth * DEG2RAD) * Math.cos(this.cameraElevation * DEG2RAD);
-    this.camera.position.y = 100 * Math.sin(this.cameraElevation * DEG2RAD);
-    this.camera.position.z = 100 * Math.cos(this.cameraAzimuth * DEG2RAD) * Math.cos(this.cameraElevation * DEG2RAD);
+    this.cameraOrigin.x = THREE.MathUtils.clamp(this.cameraOrigin.x, this.bounds.min, this.bounds.max);
+    this.cameraOrigin.z = THREE.MathUtils.clamp(this.cameraOrigin.z, this.bounds.min, this.bounds.max);
+
+    this.camera.zoom = this.zoom;
+    this.camera.position.x = 100 * Math.sin(this.azimuth * DEG2RAD) * Math.cos(this.elevation * DEG2RAD);
+    this.camera.position.y = 100 * Math.sin(this.elevation * DEG2RAD);
+    this.camera.position.z = 100 * Math.cos(this.azimuth * DEG2RAD) * Math.cos(this.elevation * DEG2RAD);
     this.camera.position.add(this.cameraOrigin);
     this.camera.lookAt(this.cameraOrigin);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    this.version++;
   }
 
   /**
-   * Event handler for `mousemove` event
-   * @param {MouseEvent} event Mouse event arguments
+   * Returns the point on the ground (y = 0) under a screen position
+   * @param {number} clientX
+   * @param {number} clientY
+   * @param {THREE.Vector3} target
+   * @returns {THREE.Vector3 | null}
    */
-  onMouseMove(event) {
-    // Handles the rotation of the camera
-    if (event.buttons & RIGHT_MOUSE_BUTTON && !event.ctrlKey) {
-      this.cameraAzimuth += -(event.movementX * AZIMUTH_SENSITIVITY);
-      this.cameraElevation += (event.movementY * ELEVATION_SENSITIVITY);
-      this.cameraElevation = Math.min(MAX_CAMERA_ELEVATION, Math.max(MIN_CAMERA_ELEVATION, this.cameraElevation));
-    }
+  groundPointAt(clientX, clientY, target = new THREE.Vector3()) {
+    const rect = this.element.getBoundingClientRect();
+    this._ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this._ndc, this.camera);
+    return this.raycaster.ray.intersectPlane(GROUND_PLANE, target);
+  }
 
-    // Handles the panning of the camera
-    if (event.buttons & RIGHT_MOUSE_BUTTON && event.ctrlKey) {
-      const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(Y_AXIS, this.cameraAzimuth * DEG2RAD);
-      const left = new THREE.Vector3(1, 0, 0).applyAxisAngle(Y_AXIS, this.cameraAzimuth * DEG2RAD);
-      this.cameraOrigin.add(forward.multiplyScalar(PAN_SENSITIVITY * event.movementY));
-      this.cameraOrigin.add(left.multiplyScalar(PAN_SENSITIVITY * event.movementX));
-    }
-
+  /**
+   * Pans so the ground point under (fromX, fromY) moves to (toX, toY)
+   */
+  panScreen(fromX, fromY, toX, toY) {
+    const before = this.groundPointAt(fromX, fromY);
+    const after = this.groundPointAt(toX, toY);
+    if (!before || !after) return;
+    this.cameraOrigin.add(before.sub(after));
     this.updateCameraPosition();
   }
 
   /**
-   * Event handler for `wheel` event
-   * @param {MouseEvent} event Mouse event arguments
+   * Pans by a screen-space offset in pixels (keyboard / buttons)
    */
-  onMouseScroll(event) {
-    this.cameraRadius *= 1 - (event.deltaY * ZOOM_SENSITIVITY);
-    this.cameraRadius = Math.min(MAX_CAMERA_RADIUS, Math.max(MIN_CAMERA_RADIUS, this.cameraRadius));
-
-    this.updateCameraPosition();
+  panBy(dxPixels, dyPixels) {
+    const rect = this.element.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    this.panScreen(cx, cy, cx - dxPixels, cy - dyPixels);
   }
 
   /**
-   * Event handler for `touchstart` event
-   * @param {TouchEvent} event 
+   * Zooms while keeping the ground point under the given screen position fixed
+   * @param {number} factor > 1 zooms in, < 1 zooms out
    */
-  onTouchStart(event) {
-    if (event.touches.length === 1) {
-      this.lastTouchX = event.touches[0].clientX;
-      this.lastTouchY = event.touches[0].clientY;
-    } else if (event.touches.length === 2) {
-      this.lastTouchDistance = this.getTouchDistance(event.touches);
+  zoomAt(factor, clientX, clientY) {
+    const rect = this.element.getBoundingClientRect();
+    if (clientX === undefined) {
+      clientX = rect.left + rect.width / 2;
+      clientY = rect.top + rect.height / 2;
+    }
+
+    const before = this.groundPointAt(clientX, clientY);
+    this.zoom = THREE.MathUtils.clamp(this.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    this.updateCameraPosition();
+    const after = this.groundPointAt(clientX, clientY);
+    if (before && after) {
+      this.cameraOrigin.add(before.sub(after));
+      this.updateCameraPosition();
     }
   }
 
   /**
-   * Event handler for `touchmove` event
-   * @param {TouchEvent} event 
+   * Rotates the camera around the current focus point (free rotation)
+   * @param {number} degrees
    */
-  onTouchMove(event) {
-    if (event.touches.length === 1) {
-      // Rotation or Panning based on tool
-      const dx = event.touches[0].clientX - this.lastTouchX;
-      const dy = event.touches[0].clientY - this.lastTouchY;
-
-      // If 'select' is NOT the active tool, we use one finger for tool action (handled in game.js)
-      // But we can also use it for rotation if right click equivalent is needed
-      
-      // Equivoalent of right click drag (rotation)
-      if (window.ui.activeToolId === 'select') {
-         this.cameraAzimuth += -(dx * AZIMUTH_SENSITIVITY);
-         this.cameraElevation += (dy * ELEVATION_SENSITIVITY);
-         this.cameraElevation = Math.min(MAX_CAMERA_ELEVATION, Math.max(MIN_CAMERA_ELEVATION, this.cameraElevation));
-      }
-
-      this.lastTouchX = event.touches[0].clientX;
-      this.lastTouchY = event.touches[0].clientY;
-    } else if (event.touches.length === 2) {
-      // Pinch to zoom
-      const distance = this.getTouchDistance(event.touches);
-      const delta = distance - this.lastTouchDistance;
-      
-      this.cameraRadius *= 1 - (delta * TOUCH_ZOOM_SENSITIVITY);
-      this.cameraRadius = Math.min(MAX_CAMERA_RADIUS, Math.max(MIN_CAMERA_RADIUS, this.cameraRadius));
-      
-      // Two finger pan
-      const centerX = (event.touches[0].clientX + event.touches[1].clientX) / 2;
-      const centerY = (event.touches[0].clientY + event.touches[1].clientY) / 2;
-      
-      if (this.lastTouchCenterX !== undefined) {
-        const pdx = centerX - this.lastTouchCenterX;
-        const pdy = centerY - this.lastTouchCenterY;
-        
-        const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(Y_AXIS, this.cameraAzimuth * DEG2RAD);
-        const left = new THREE.Vector3(1, 0, 0).applyAxisAngle(Y_AXIS, this.cameraAzimuth * DEG2RAD);
-        
-        this.cameraOrigin.add(forward.multiplyScalar(TOUCH_PAN_SENSITIVITY * pdy));
-        this.cameraOrigin.add(left.multiplyScalar(TOUCH_PAN_SENSITIVITY * pdx));
-      }
-
-      this.lastTouchDistance = distance;
-      this.lastTouchCenterX = centerX;
-      this.lastTouchCenterY = centerY;
-    }
-
+  rotate(degrees) {
+    this.azimuth += degrees;
+    this.targetAzimuth = this.azimuth;
     this.updateCameraPosition();
   }
 
   /**
-   * Event handler for `touchend` event
-   * @param {TouchEvent} event 
+   * Animated rotation in 90° steps
+   * @param {number} direction 1 or -1
    */
-  onTouchEnd(event) {
-    this.lastTouchCenterX = undefined;
-    this.lastTouchCenterY = undefined;
+  rotateStep(direction) {
+    // Snap to the classic isometric angles (45°, 135°, 225°, 315°)
+    const base = Math.round((this.targetAzimuth - 45) / 90) * 90 + 45;
+    this.targetAzimuth = base + 90 * direction;
   }
 
   /**
-   * Calculate distance between two touch points
-   * @param {TouchList} touches 
-   * @returns {number}
+   * Advances camera animations
+   * @param {number} dt Seconds since last frame
    */
-  getTouchDistance(touches) {
-    const dx = touches[0].clientX - touches[1].clientX;
-    const dy = touches[0].clientY - touches[1].clientY;
-    return Math.sqrt(dx * dx + dy * dy);
+  update(dt) {
+    if (this.azimuth !== this.targetAzimuth) {
+      const delta = this.targetAzimuth - this.azimuth;
+      const step = Math.sign(delta) * Math.min(Math.abs(delta), ROTATION_SPEED * dt);
+      this.azimuth += step;
+      this.updateCameraPosition();
+    }
   }
 
   resize() {
-    const aspect = window.ui.gameWindow.clientWidth / window.ui.gameWindow.clientHeight;
+    const aspect = this.#aspect;
     this.camera.left = (CAMERA_SIZE * aspect) / -2;
     this.camera.right = (CAMERA_SIZE * aspect) / 2;
-    this.camera.updateProjectionMatrix();
+    this.camera.top = CAMERA_SIZE / 2;
+    this.camera.bottom = CAMERA_SIZE / -2;
+    this.updateCameraPosition();
   }
 }

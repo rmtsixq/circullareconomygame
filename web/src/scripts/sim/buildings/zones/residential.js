@@ -4,6 +4,10 @@ import { Zone } from './zone.js';
 import { ResidentsModule } from '../modules/residents.js';
 import { BuildingType } from '../buildingType.js';
 import { WasteModule } from '../modules/waste.js';
+import { DevelopmentState } from '../modules/development.js';
+
+/** Energy a house needs per tick (the City Hall needs none) */
+export const HOUSE_POWER = 5;
 
 export class ResidentialZone extends Zone {
   /**
@@ -21,13 +25,30 @@ export class ResidentialZone extends Zone {
     this.name = generateBuildingName();
     this.type = BuildingType.residential;
 
-    // Set style for residential (A, B, C, D, E, or F)
-    this.style = ['A', 'B', 'C', 'D', 'E', 'F'][Math.floor(6 * Math.random())];
+    // Pick one of the available house styles
+    this.style = ['A', 'B', 'C'][Math.floor(3 * Math.random())];
 
     // Initialize waste module for residential (low waste production)
     this.waste.productionRate = 1.0; // Increased from 0.3
     this.waste.wasteType = 'organic-waste';
     this.waste.productionInterval = 3; // Produce every 3 ticks
+    this.power.required = HOUSE_POWER;
+  }
+
+  /** Backing value for isPlayerHouse (public so it exists before class fields run) */
+  _playerHouse = false;
+
+  /** True for the City Hall: it needs no power and is never a construction site */
+  get isPlayerHouse() {
+    return this._playerHouse;
+  }
+
+  set isPlayerHouse(value) {
+    this._playerHouse = !!value;
+    this.power.required = this._playerHouse ? 0 : HOUSE_POWER;
+    if (this._playerHouse && this.development.state !== DevelopmentState.developed) {
+      this.development.state = DevelopmentState.developed;
+    }
   }
 
   /**
@@ -36,6 +57,13 @@ export class ResidentialZone extends Zone {
    * @param {number} currentTick 
    */
   simulate(city, currentTick = 0) {
+    // Houses can grow to the level the player has unlocked
+    const level = window.gameState?.level ?? 1;
+    const unlocks = window.levelUnlocks;
+    if (unlocks) {
+      this.development.maxLevel = unlocks.isUnlocked('residential-level-3', level) ? 3
+        : unlocks.isUnlocked('residential-level-2', level) ? 2 : 1;
+    }
     super.simulate(city);
     this.residents.simulate(city);
 
@@ -53,8 +81,8 @@ export class ResidentialZone extends Zone {
           window.resourceManager.removeResource('water', waterNeeded);
           window.resourceManager.addResource('wastewater', waterNeeded * 0.8);
         } else if (window.scoringSystem) {
-          // Water shortage penalty
-          window.scoringSystem.health = Math.max(0, window.scoringSystem.health - 0.1);
+          // Water shortage lowers health and wellbeing for a few ticks
+          window.scoringSystem.reportIssue('water');
         }
       }
     }
@@ -72,56 +100,15 @@ export class ResidentialZone extends Zone {
    * Override refreshView to add special visual for player house
    */
   refreshView() {
-    // For player house, use development level to show different models
-    if (this.isPlayerHouse) {
-      let modelName;
-      const level = this.development?.level || 1;
+    super.refreshView();
 
-      // Player house models based on level
-      // Use A, B, C styles for player house (not D, E, F)
-      const playerHouseStyle = ['A', 'B', 'C'][Math.floor(3 * Math.random())];
-      switch (level) {
-        case 1:
-          modelName = `${this.type}-${playerHouseStyle}1`;
-          break;
-        case 2:
-          modelName = `${this.type}-${playerHouseStyle}2`;
-          break;
-        case 3:
-          modelName = `${this.type}-${playerHouseStyle}3`;
-          break;
-        default:
-          modelName = `${this.type}-${playerHouseStyle}${level}`;
-      }
-
-      let mesh = window.assetManager.getModel(modelName, this);
-
-      // Tint building if abandoned or no power
-      if (this.development?.state === 'abandoned') {
-        mesh.traverse((obj) => {
-          if (obj.material) {
-            obj.material.color = new THREE.Color(0x707070);
-          }
-        });
-      }
-
-      // Add special visual effect for player house
-      if (mesh) {
-        mesh.traverse((obj) => {
-          if (obj.material) {
-            // Add a golden/yellow tint to make it stand out
-            obj.material.color = new THREE.Color(0xffdd88); // Light golden color
-            // Add emissive glow for special effect
-            obj.material.emissive = new THREE.Color(0x332200);
-            obj.material.emissiveIntensity = 0.3;
-          }
-        });
-      }
-
-      this.setMesh(mesh);
-    } else {
-      // Normal residential zone behavior
-      super.refreshView();
+    // The City Hall keeps its style and gets a golden tint so it stands out
+    if (this.isPlayerHouse && this.mesh) {
+      this.mesh.traverse((obj) => {
+        if (obj.material?.color) obj.material.color.set(0xffdd88);
+      });
+      this.baseEmissive = 0x332200;
+      this.refreshHighlight();
     }
   }
 

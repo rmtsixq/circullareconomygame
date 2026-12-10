@@ -904,6 +904,13 @@ export class ScenarioSystem {
       return;
     }
 
+    // A scenario replaces the current city – ask first if there is something to lose
+    let buildingCount = 0;
+    window.game?.city?.forEachBuilding(() => buildingCount++);
+    if (buildingCount > 1 && !confirm(`Start "${scenario.title}"? Your current city will be replaced.`)) {
+      return;
+    }
+
     this.activeScenario = scenario;
     this.scenarioStarted = true;
     this.winChecked = false;
@@ -967,7 +974,8 @@ export class ScenarioSystem {
       for (let y = 0; y < city.size; y++) {
         const tile = city.getTile(x, y);
         if (tile && tile.building) {
-          tile.building.dispose();
+          if (tile.building.type === 'road') city.vehicleGraph?.updateTile(x, y, null);
+          // setBuilding(null) disposes the old building
           tile.setBuilding(null);
           tile.refreshView(city);
         }
@@ -1016,11 +1024,7 @@ export class ScenarioSystem {
     }
 
     // Tutorial must be off
-    if (window.tutorialState) {
-      window.tutorialState.isActive = false;
-      window.tutorialState.currentStep = -1;
-      window.tutorialState.allowedActions.clear();
-    }
+    window.tutorialState?.stop?.();
   }
 
   /**
@@ -1045,21 +1049,11 @@ export class ScenarioSystem {
 
     // Fill Win Conditions
     if (scenario.winConditions && scenario.winConditions.label) {
-      const parts = scenario.winConditions.label.split(" ? ");
-      parts.forEach(p => {
+      scenario.winConditions.label.split(/s*•s*/).filter(Boolean).forEach(p => {
         const li = document.createElement("li");
         li.textContent = p;
         aimsList.appendChild(li);
       });
-      // Fallback if not using split symbol
-      if (parts.length === 1 && scenario.winConditions.label.includes(" � ")) {
-        aimsList.innerHTML = "";
-        scenario.winConditions.label.split(" � ").forEach(p => {
-            const li = document.createElement("li");
-            li.textContent = p;
-            aimsList.appendChild(li);
-        });
-      }
     } else {
         const li = document.createElement("li");
         li.textContent = "Survive and thrive!";

@@ -429,17 +429,10 @@ export class RecyclingCenter extends Building {
    */
   startRecycling() {
     if (!this.power.isFullyPowered) {
-      console.warn("Energy required for recycling!");
       return false;
     }
 
     if (!window.gameState) {
-      return false;
-    }
-
-    // Consume energy
-    if (!window.gameState.consumeEnergy(this.energyConsumption)) {
-      console.warn("Insufficient energy!");
       return false;
     }
 
@@ -575,7 +568,7 @@ export class RecyclingCenter extends Building {
         <div style="padding: 8px; margin-top: 4px;">
           <button class="action-button" onclick="window.game?.upgradeFactory(${this.x}, ${this.y})" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
             <svg class="info-svg" style="margin: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
-            Upgrade (${upgradeCost.toLocaleString()} units)
+            Upgrade · 💰${upgradeCost.toLocaleString('en-US')}
           </button>
         </div>
       `;

@@ -101,9 +101,9 @@ export class QuizSystem {
       
       // Apply rewards
       if (window.scoringSystem) {
-        window.scoringSystem.education = Math.min(100, window.scoringSystem.education + 2);
-        window.scoringSystem.wellbeing = Math.min(100, window.scoringSystem.wellbeing + 1);
-        window.scoringSystem.sustainability = Math.min(100, window.scoringSystem.sustainability + 2);
+        window.scoringSystem.addBonus('education', 2);
+        window.scoringSystem.addBonus('wellbeing', 1);
+        window.scoringSystem.addBonus('sustainability', 2);
       }
       
       if (window.gameState) {

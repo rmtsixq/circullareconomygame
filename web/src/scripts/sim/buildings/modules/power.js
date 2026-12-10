@@ -1,7 +1,9 @@
 import { SimModule } from './simModule.js';
 
 /**
- * Power module - checks energy pool for power availability
+ * Power module.
+ * The city hands out energy to consumers at the start of every tick
+ * (see City#distributeEnergy) and writes the result into `supplied`.
  */
 export class PowerModule extends SimModule {
   /**
@@ -9,6 +11,12 @@ export class PowerModule extends SimModule {
    * @type {number}
    */
   required = 0;
+
+  /**
+   * Amount of power delivered to this building in the current tick
+   * @type {number}
+   */
+  supplied = 0;
 
   /**
    * @param {Building} building The building this module belongs to
@@ -19,32 +27,15 @@ export class PowerModule extends SimModule {
   }
 
   /**
-   * Returns true if building is fully powered (energy pool has enough energy)
+   * True if the building received all the power it needs this tick
    * @type {boolean}
    */
   get isFullyPowered() {
-    if (this.required === 0) {
-      return true; // Building doesn't need power
-    }
-    
-    // Check if energy pool has enough energy
-    if (window.gameState && window.gameState.energy >= this.required) {
-      return true;
-    }
-    
-    return false;
+    return this.required <= 0 || this.supplied >= this.required;
   }
 
   /**
-   * Simulate power consumption - consume energy from pool if available
-   * @param {City} city 
+   * Energy is distributed by the city, nothing to do here
    */
-  simulate(city) {
-    if (this.required > 0 && window.gameState) {
-      // Try to consume energy from pool
-      if (window.gameState.energy >= this.required) {
-        window.gameState.consumeEnergy(this.required);
-      }
-    }
-  }
+  simulate(city) {}
 }

@@ -14,6 +14,7 @@ export class Hospital extends Building {
 
   constructor(x, y) {
     super(x, y);
+    this.power.required = this.energyConsumption;
     this.name = 'Hospital';
 
     this.jobs = {

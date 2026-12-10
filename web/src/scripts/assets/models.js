@@ -1,8 +1,4 @@
 export default {
-  "park-1": {
-    "type": "zone",
-    "filename": "tile-park.glb"
-  },
   "under-construction": {
     "type": "zone",
     "filename": "construction-small.glb",
@@ -43,42 +39,6 @@ export default {
   "residential-C3": {
     "type": "zone",
     "filename": "building-office-tall.glb"
-  },
-  "residential-D1": {
-    "type": "zone",
-    "filename": "building-restaurant.glb"
-  },
-  "residential-D2": {
-    "type": "zone",
-    "filename": "building-cinema.glb"
-  },
-  "residential-D3": {
-    "type": "zone",
-    "filename": "building-office.glb"
-  },
-  "residential-E1": {
-    "type": "zone",
-    "filename": "building-casino.glb"
-  },
-  "residential-E2": {
-    "type": "zone",
-    "filename": "data-center.glb"
-  },
-  "residential-E3": {
-    "type": "zone",
-    "filename": "building-office-big.glb"
-  },
-  "residential-F1": {
-    "type": "zone",
-    "filename": "building-skyscraper.glb"
-  },
-  "residential-F2": {
-    "type": "zone",
-    "filename": "building-skyscraper.glb"
-  },
-  "residential-F3": {
-    "type": "zone",
-    "filename": "building-skyscraper.glb"
   },
   "commercial-A1": {
     "type": "zone",
@@ -139,14 +99,6 @@ export default {
   "industrial-C3": {
     "type": "zone",
     "filename": "industry-warehouse.glb"
-  },
-  "power-plant": {
-    "type": "power",
-    "filename": "industry-factory-old.glb"
-  },
-  "power-line": {
-    "type": "power",
-    "filename": "power_line_pole_modified.glb"
   },
   "road-straight": {
     "type": "road",
@@ -240,22 +192,19 @@ export default {
   },
   "farming-A1": {
     "type": "zone",
-    "filename": "low_poly_farm/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_farm.glb",
     "scale": 0.13,
     "preserveMaterials": true
   },
   "farming-B1": {
     "type": "zone",
-    "filename": "low_poly_farm/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_farm.glb",
     "scale": 0.13,
     "preserveMaterials": true
   },
   "farming-C1": {
     "type": "zone",
-    "filename": "low_poly_farm/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_farm.glb",
     "scale": 0.13,
     "preserveMaterials": true
   },
@@ -276,22 +225,19 @@ export default {
   },
   "technology-factory-A1": {
     "type": "zone",
-    "filename": "low_poly_factory/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_factory.glb",
     "scale": 2,
     "preserveMaterials": true
   },
   "technology-factory-B1": {
     "type": "zone",
-    "filename": "low_poly_factory/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_factory.glb",
     "scale": 2,
     "preserveMaterials": true
   },
   "technology-factory-C1": {
     "type": "zone",
-    "filename": "low_poly_factory/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_factory.glb",
     "scale": 2,
     "preserveMaterials": true
   },
@@ -312,22 +258,19 @@ export default {
   },
   "automotive-factory-A1": {
     "type": "zone",
-    "filename": "factory_-_low_poly/scene.gltf",
-    "format": "gltf",
+    "filename": "factory_-_low_poly.glb",
     "scale": 0.007,
     "preserveMaterials": true
   },
   "automotive-factory-B1": {
     "type": "zone",
-    "filename": "factory_-_low_poly/scene.gltf",
-    "format": "gltf",
+    "filename": "factory_-_low_poly.glb",
     "scale": 0.007,
     "preserveMaterials": true
   },
   "automotive-factory-C1": {
     "type": "zone",
-    "filename": "factory_-_low_poly/scene.gltf",
-    "format": "gltf",
+    "filename": "factory_-_low_poly.glb",
     "scale": 0.007,
     "preserveMaterials": true
   },
@@ -348,64 +291,55 @@ export default {
   },
   "solar-panel-1": {
     "type": "zone",
-    "filename": "soler_panel_setup/scene.gltf",
-    "format": "gltf",
+    "filename": "soler_panel_setup.glb",
     "scale": 4.5,
     "preserveMaterials": true
   },
   "solar-panel-2": {
     "type": "zone",
-    "filename": "soler_panel_setup/scene.gltf",
-    "format": "gltf",
+    "filename": "soler_panel_setup.glb",
     "scale": 4.5,
     "preserveMaterials": true
   },
   "solar-panel-3": {
     "type": "zone",
-    "filename": "soler_panel_setup/scene.gltf",
-    "format": "gltf",
+    "filename": "soler_panel_setup.glb",
     "scale": 4.5,
     "preserveMaterials": true
   },
   "wind-turbine-1": {
     "type": "zone",
-    "filename": "low_poly_wind_turbine/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_wind_turbine.glb",
     "scale": 9,
     "preserveMaterials": true
   },
   "wind-turbine-2": {
     "type": "zone",
-    "filename": "low_poly_wind_turbine/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_wind_turbine.glb",
     "scale": 9,
     "preserveMaterials": true
   },
   "wind-turbine-3": {
     "type": "zone",
-    "filename": "low_poly_wind_turbine/scene.gltf",
-    "format": "gltf",
+    "filename": "low_poly_wind_turbine.glb",
     "scale": 9,
     "preserveMaterials": true
   },
   "hydro-plant-1": {
     "type": "zone",
-    "filename": "gravity_dam/scene.gltf",
-    "format": "gltf",
+    "filename": "gravity_dam.glb",
     "scale": 1.02,
     "preserveMaterials": true
   },
   "hydro-plant-2": {
     "type": "zone",
-    "filename": "gravity_dam/scene.gltf",
-    "format": "gltf",
+    "filename": "gravity_dam.glb",
     "scale": 1.02,
     "preserveMaterials": true
   },
   "hydro-plant-3": {
     "type": "zone",
-    "filename": "gravity_dam/scene.gltf",
-    "format": "gltf",
+    "filename": "gravity_dam.glb",
     "scale": 1.02,
     "preserveMaterials": true
   },

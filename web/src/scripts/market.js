@@ -105,6 +105,11 @@ export class Market {
      * @type {number}
      */
     this.priceUpdateInterval = 20; // Update prices every 20 ticks
+
+    // Prices move around these fixed base prices instead of drifting away forever
+    this.baseProductPrices = { ...this.productPrices };
+    this.baseEcoShopPrices = { ...this.ecoShopPrices };
+    this.baseRawMaterialPrices = { ...this.rawMaterialPrices };
   }
   
   /**
@@ -121,24 +126,7 @@ export class Market {
     }
   }
   
-  /**
-   * Get current price for a product
-   * @param {string} productType
-   * @returns {number} Current price or 0 if not found
-   */
-  getProductPrice(productType) {
-    return this.productPrices[productType] || 0;
-  }
-  
-  /**
-   * Get current price for a raw material
-   * @param {string} materialType
-   * @returns {number} Current price or 0 if not found
-   */
-  getMaterialPrice(materialType) {
-    return this.rawMaterialPrices[materialType] || 0;
-  }
-  
+
   /**
    * Update market prices (fluctuation)
    * @param {number} currentTick 
@@ -150,19 +138,17 @@ export class Market {
     
     this.lastPriceUpdate = currentTick;
     
-    // Fluctuate product prices
-    Object.keys(this.productPrices).forEach(product => {
-      const basePrice = this.productPrices[product];
-      const fluctuation = (Math.random() - 0.5) * 2 * this.priceVolatility; // -10% to +10%
-      this.productPrices[product] = Math.max(basePrice * 0.5, basePrice * (1 + fluctuation));
-    });
-    
-    // Fluctuate raw material prices
-    Object.keys(this.rawMaterialPrices).forEach(material => {
-      const basePrice = this.rawMaterialPrices[material];
-      const fluctuation = (Math.random() - 0.5) * 2 * this.priceVolatility;
-      this.rawMaterialPrices[material] = Math.max(basePrice * 0.5, basePrice * (1 + fluctuation));
-    });
+    const fluctuate = (base) => Math.round(base * (1 + (Math.random() - 0.5) * 2 * this.priceVolatility));
+    for (const [product, base] of Object.entries(this.baseProductPrices)) {
+      const factor = fluctuate(1000) / 1000;
+      this.productPrices[product] = Math.round(base * factor);
+      if (this.baseEcoShopPrices[product]) {
+        this.ecoShopPrices[product] = Math.round(this.baseEcoShopPrices[product] * factor);
+      }
+    }
+    for (const [material, base] of Object.entries(this.baseRawMaterialPrices)) {
+      this.rawMaterialPrices[material] = Math.max(1, fluctuate(base));
+    }
   }
   
   /**
@@ -361,15 +347,7 @@ export class Market {
     return true;
   }
   
-  /**
-   * Get current price for a product
-   * @param {string} product 
-   * @returns {number}
-   */
-  getProductPrice(product) {
-    return this.productPrices[product] || 0;
-  }
-  
+
   /**
    * Get current price for a raw material
    * @param {string} material 

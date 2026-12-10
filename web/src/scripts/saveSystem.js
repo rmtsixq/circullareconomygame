@@ -4,6 +4,7 @@
 
 // Import createBuilding for reconstruction
 import { createBuilding } from './sim/buildings/buildingFactory.js';
+import { getBuildCost } from './buildCatalog.js';
 
 const SAVE_KEY = 'circularWorld_save';
 
@@ -57,6 +58,16 @@ export function saveGame() {
         autoSaveInterval: window.cityPolicies.autoSaveInterval
       } : null,
       
+      // Scores (so a loaded city doesn't start from zero again)
+      scores: window.scoringSystem ? {
+        wellbeing: window.scoringSystem.wellbeing,
+        education: window.scoringSystem.education,
+        health: window.scoringSystem.health,
+        sustainability: window.scoringSystem.sustainability,
+        managementScore: window.scoringSystem.managementScore,
+        bonuses: { ...(window.scoringSystem.bonuses || {}) }
+      } : null,
+
       // Tutorial State
       tutorialState: window.tutorialState ? {
         isActive: window.tutorialState.isActive,
@@ -78,7 +89,8 @@ export function saveGame() {
             y: y,
             type: building.type,
             level: building.level || 1,
-            name: building.name || null
+            name: building.name || null,
+            buildCost: building.buildCost ?? null
           };
           
           // Add building-specific data
@@ -112,7 +124,6 @@ export function saveGame() {
 
     // Save to localStorage
     localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
-    console.log('Game saved successfully');
     return true;
   } catch (error) {
     console.error('Error saving game:', error);
@@ -127,7 +138,6 @@ export function loadGame() {
   try {
     const saveDataStr = localStorage.getItem(SAVE_KEY);
     if (!saveDataStr) {
-      console.log('No save data found');
       return false;
     }
 
@@ -140,11 +150,11 @@ export function loadGame() {
 
     // Restore GameState
     if (window.gameState) {
-      window.gameState.money = saveData.gameState.money || 500000;
-      window.gameState.energy = saveData.gameState.energy || 0;
-      window.gameState.level = saveData.gameState.level || 1;
-      window.gameState.xp = saveData.gameState.xp || 0;
-      window.gameState.circularScore = saveData.gameState.circularScore || 0;
+      window.gameState.money = saveData.gameState.money ?? 500000;
+      window.gameState.energy = saveData.gameState.energy ?? 0;
+      window.gameState.level = saveData.gameState.level ?? 1;
+      window.gameState.xp = saveData.gameState.xp ?? 0;
+      window.gameState.circularScore = saveData.gameState.circularScore ?? 0;
       window.gameState.scenarioId = saveData.gameState.scenarioId || null;
       window.gameState.scenarioActive = saveData.gameState.scenarioActive || false;
       window.gameState.updateUI();
@@ -152,7 +162,8 @@ export function loadGame() {
 
     // Restore Resources
     if (window.resourceManager) {
-      window.resourceManager.resources = { ...saveData.resources };
+      // Resource types added after the save was made keep their default amount
+      window.resourceManager.resources = { ...window.resourceManager.resources, ...saveData.resources };
       window.resourceManager.updateUI();
     }
 
@@ -174,57 +185,27 @@ export function loadGame() {
       window.cityPolicies.autoSaveInterval = saveData.cityPolicies.autoSaveInterval || 30;
     }
 
-    // Restore Tutorial State
+    // Restore scores
+    if (saveData.scores && window.scoringSystem) {
+      for (const index of ['wellbeing', 'education', 'health', 'sustainability']) {
+        const value = Number(saveData.scores[index]);
+        if (Number.isFinite(value)) {
+          window.scoringSystem[index] = value;
+          window.scoringSystem.targets[index] = value;
+          if (window.gameState) window.gameState[index] = value;
+        }
+      }
+      window.scoringSystem.managementScore = Number(saveData.scores.managementScore) || 0;
+      if (saveData.scores.bonuses) window.scoringSystem.bonuses = { ...window.scoringSystem.bonuses, ...saveData.scores.bonuses };
+    }
+
+    // Restore the tutorial (it only runs on level 1)
     const level = saveData.gameState?.level || 1;
     if (window.tutorialState) {
-      if (level > 1) {
-        // Level > 1: Tutorial should be inactive
-        window.tutorialState.isActive = false;
-        window.tutorialState.currentStep = -1;
-        window.tutorialState.allowedActions.clear();
-        if (window.ui && typeof window.ui.hideTutorialPanel === 'function') {
-          window.ui.hideTutorialPanel();
-        }
-        if (window.ui && typeof window.ui.unlockToolbar === 'function') {
-          window.ui.unlockToolbar();
-        }
-      } else if (saveData.tutorialState) {
-        // Level 1: Restore tutorial state from save
-        window.tutorialState.isActive = saveData.tutorialState.isActive !== undefined ? saveData.tutorialState.isActive : false;
-        window.tutorialState.currentStep = saveData.tutorialState.currentStep || 0;
-        if (saveData.tutorialState.completedSteps) {
-          window.tutorialState.completedSteps = new Set(saveData.tutorialState.completedSteps);
-        }
-        
-        // If tutorial is active, initialize current step
-        if (window.tutorialState.isActive && window.tutorialState.currentStep >= 0) {
-          window.tutorialState.initializeStep(window.tutorialState.currentStep);
-        } else {
-          // Tutorial not active - unlock toolbar
-          if (window.ui && typeof window.ui.hideTutorialPanel === 'function') {
-            window.ui.hideTutorialPanel();
-          }
-          if (window.ui && typeof window.ui.unlockToolbar === 'function') {
-            window.ui.unlockToolbar();
-          }
-        }
+      if (level === 1 && saveData.tutorialState?.isActive) {
+        window.tutorialState.restore(saveData.tutorialState.currentStep || 0);
       } else {
-        // No tutorial state in save, but level is 1 - start tutorial
-        if (level === 1) {
-          window.tutorialState.isActive = true;
-          window.tutorialState.currentStep = 0;
-          window.tutorialState.initializeStep(0);
-        } else {
-          // Level > 1 but no tutorial state - disable tutorial
-          window.tutorialState.isActive = false;
-          window.tutorialState.currentStep = -1;
-          if (window.ui && typeof window.ui.hideTutorialPanel === 'function') {
-            window.ui.hideTutorialPanel();
-          }
-          if (window.ui && typeof window.ui.unlockToolbar === 'function') {
-            window.ui.unlockToolbar();
-          }
-        }
+        window.tutorialState.stop();
       }
     }
 
@@ -248,7 +229,6 @@ export function hasSaveData() {
  */
 export function deleteSave() {
   localStorage.removeItem(SAVE_KEY);
-  console.log('Save data deleted');
 }
 
 /**
@@ -261,65 +241,56 @@ export function reconstructCity(saveData, city) {
   }
 
   try {
-    // Restore city name
     if (saveData.city.name) {
       city.name = saveData.city.name;
-      if (window.game) {
-        window.game.cityName = saveData.city.name;
-      }
+      if (window.game) window.game.cityName = saveData.city.name;
     }
-
-    // Restore simulation time
     if (saveData.city.simTime) {
       city.simTime = saveData.city.simTime;
     }
 
-    // Reconstruct buildings
-    if (saveData.city.buildings && Array.isArray(saveData.city.buildings)) {
-      for (const buildingData of saveData.city.buildings) {
-        try {
-          const tile = city.getTile(buildingData.x, buildingData.y);
-          if (!tile) continue;
+    const placed = [];
+    for (const buildingData of saveData.city.buildings ?? []) {
+      try {
+        const tile = city.getTile(buildingData.x, buildingData.y);
+        if (!tile || tile.building) continue;
 
-          // Create building
-          const building = createBuilding(buildingData.x, buildingData.y, buildingData.type);
-          
-          if (!building) {
-            console.warn(`Failed to create building: ${buildingData.type} at (${buildingData.x}, ${buildingData.y})`);
-            continue;
-          }
-
-          // Set building properties
-          if (buildingData.level) {
-            building.level = buildingData.level;
-          }
-
-          if (buildingData.name) {
-            building.name = buildingData.name;
-          }
-
-          // Zone-specific properties
-          if (building.development && buildingData.developmentState) {
-            building.development.state = buildingData.developmentState;
-            building.development.level = buildingData.developmentLevel || 1;
-          }
-
-          if (buildingData.isPlayerHouse) {
-            building.isPlayerHouse = true;
-          }
-
-          // Commercial zone inventory
-          if (building.type === 'commercial' && buildingData.inventory && building.inventory) {
-            building.inventory = { ...buildingData.inventory };
-          }
-
-          // Place building on tile
-          tile.setBuilding(building);
-          tile.refreshView(city);
-          building.refreshView();
-        } catch (error) {
-          console.error(`Error reconstructing building at (${buildingData.x}, ${buildingData.y}):`, error);
+        const building = createBuilding(buildingData.x, buildingData.y, buildingData.type);
+        if (!building) {
+          console.warn(`Unknown building in save: ${buildingData.type}`);
+          continue;
         }
+
+        if (buildingData.level) building.level = buildingData.level;
+        if (buildingData.name) building.name = buildingData.name;
+        building.buildCost = buildingData.buildCost ?? getBuildCost(building.type);
+
+        if (building.development && buildingData.developmentState) {
+          building.development.state = buildingData.developmentState;
+          building.development.level = buildingData.developmentLevel || 1;
+        }
+        if (buildingData.isPlayerHouse) {
+          building.isPlayerHouse = true;
+        }
+        if (building.type === 'commercial' && buildingData.inventory && building.inventory) {
+          building.inventory = { ...buildingData.inventory };
+        }
+
+        tile.setBuilding(building);
+        placed.push(building);
+      } catch (error) {
+        console.error(`Error restoring building at (${buildingData.x}, ${buildingData.y}):`, error);
+      }
+    }
+
+    // Draw once every building exists (roads pick their shape from their neighbours)
+    for (const building of placed) {
+      try {
+        // The tile hides its grass under roads and draws the building
+        city.getTile(building.x, building.y)?.refreshView(city);
+        if (building.type === 'road') city.vehicleGraph?.updateTile(building.x, building.y, building);
+      } catch (error) {
+        console.error(`Error drawing ${building.type} at (${building.x}, ${building.y}):`, error);
       }
     }
 
@@ -330,12 +301,32 @@ export function reconstructCity(saveData, city) {
   }
 }
 
+/**
+ * Short description of the saved city (for the welcome screen)
+ * @returns {{ cityName: string, level: number, money: number, timestamp: number | null } | null}
+ */
+export function getSaveSummary() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!data?.city) return null;
+    return {
+      cityName: data.city.name || 'My City',
+      level: data.gameState?.level ?? 1,
+      money: data.gameState?.money ?? 0,
+      timestamp: data.timestamp ?? null
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Export functions to window for global access
 window.saveSystem = {
   saveGame,
   loadGame,
   hasSaveData,
   deleteSave,
-  reconstructCity
+  reconstructCity,
+  getSaveSummary
 };
 

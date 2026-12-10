@@ -47,7 +47,13 @@ export class Zone extends Building {
         break;
     }
 
+    if (!window.assetManager.hasModel(modelName)) {
+      const level = this.development.level || 1;
+      modelName = window.assetManager.hasModel(`${this.type}-A${level}`) ? `${this.type}-A${level}` : 'under-construction';
+    }
+
     let mesh = window.assetManager.getModel(modelName, this);
+    if (!mesh) return;
 
     // Tint building a dark color if it is abandoned
     if (this.development.state === DevelopmentState.abandoned) {

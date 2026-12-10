@@ -14,6 +14,7 @@ export class School extends Building {
 
   constructor(x, y) {
     super(x, y);
+    this.power.required = this.energyConsumption;
     this.name = 'School';
 
     // Jobs module

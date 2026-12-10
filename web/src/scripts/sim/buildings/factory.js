@@ -69,6 +69,9 @@ export class Factory extends Building {
    */
   requiredWorkers = 10; // Default, can be overridden in subclasses
 
+  /** Last applied color state (avoids recoloring every tick) */
+  #tintKey = null;
+
   constructor(x = 0, y = 0) {
     super(x, y);
     this.power.required = this.energyConsumption;
@@ -360,94 +363,51 @@ export class Factory extends Building {
    * Refresh view with appropriate model
    */
   refreshView() {
-    if (!window.assetManager) {
-      console.error('AssetManager not available');
-      return;
+    if (!window.assetManager) return;
+
+    // Models exist for levels 1-3; higher levels reuse the level 3 model
+    const modelLevel = Math.min(this.level, 3);
+    const modelName = [
+      `${this.type}-${this.style}${modelLevel}`,
+      `${this.type}-A${modelLevel}`,
+      `${this.type}-A1`
+    ].find((name) => window.assetManager.hasModel(name));
+    if (!modelName) return;
+
+    const mesh = window.assetManager.getModel(modelName, this);
+    if (!mesh) return;
+    this.setMesh(mesh);
+    this.#tintKey = null;
+    this.#updateTint();
+  }
+
+  /**
+   * Colors the building by its state: grey without power, yellow to red as waste piles up
+   */
+  #updateTint() {
+    if (!this.mesh) return;
+    const wasteSystemUnlocked = window.levelUnlocks?.isUnlocked('local-waste', window.gameState?.level ?? 1);
+    let key = 'ok';
+    let tint = 0xffffff;
+    if (!this.power.isFullyPowered) {
+      key = 'no-power'; tint = 0x8a8a8a;
+    } else if (this.waste && wasteSystemUnlocked) {
+      const amount = this.waste.amount;
+      if (amount >= 100) { key = 'w100'; tint = 0xcc0000; }
+      else if (amount >= 95) { key = 'w95'; tint = 0xff4444; }
+      else if (amount >= 80) { key = 'w80'; tint = 0xff8844; }
+      else if (amount >= 50) { key = 'w50'; tint = 0xffff88; }
     }
+    if (key === this.#tintKey) return;
+    this.#tintKey = key;
 
-    let modelName;
-
-    // Use factory-specific model naming: type-style-level
-    // e.g., "textile-factory-A1", "technology-factory-B2"
-    modelName = `${this.type}-${this.style}${this.level}`;
-
-    // Check if model exists in assetManager
-    if (!window.assetManager.models || !window.assetManager.models[modelName]) {
-      console.warn(`Model not found: ${modelName}, trying fallback...`);
-      // Fallback to A1 style
-      modelName = `${this.type}-A${this.level}`;
-
-      // If still not found, try A1
-      if (!window.assetManager.models[modelName]) {
-        modelName = `${this.type}-A1`;
-      }
-    }
-
-    // Final check
-    if (!window.assetManager.models || !window.assetManager.models[modelName]) {
-      console.error(`Model not found: ${modelName} for factory type: ${this.type}`);
-      return;
-    }
-
-    try {
-      let mesh = window.assetManager.getModel(modelName, this);
-
-      if (!mesh) {
-        console.error(`Failed to load model: ${modelName}`);
-        return;
-      }
-
-      // Note: Missing resources check is now done in simulate() method
-      // to ensure it updates every tick, not just when view refreshes
-      // Status icon is managed by setStatus() in Building class
-
-      // Tint building based on status and waste level
-      // Priority: no-power > waste level > normal
-      const wasteSystemUnlocked = window.gameState && window.levelUnlocks &&
-        window.levelUnlocks.isUnlocked('local-waste', window.gameState.level);
-
-      if (this.status === 'no-power' || (this.power && !this.power.isFullyPowered)) {
-        mesh.traverse((obj) => {
-          if (obj.material) {
-            obj.material.color = new THREE.Color(0x707070);
-          }
-        });
-      } else if (this.waste && wasteSystemUnlocked) {
-        // Apply waste-based color tint (only if waste system is unlocked)
-        const wasteAmount = this.waste.amount;
-        mesh.traverse((obj) => {
-          if (obj.material) {
-            if (wasteAmount >= 100) {
-              // Stopped: Dark red
-              obj.material.color = new THREE.Color(0xcc0000);
-            } else if (wasteAmount >= 95) {
-              // Critical: Red tint
-              obj.material.color = new THREE.Color(0xff4444);
-            } else if (wasteAmount >= 80) {
-              // Warning: Orange tint
-              obj.material.color = new THREE.Color(0xff8844);
-            } else if (wasteAmount >= 50) {
-              // Moderate: Yellow tint
-              obj.material.color = new THREE.Color(0xffff88);
-            } else {
-              // Clean: Normal color (no tint)
-              obj.material.color = new THREE.Color(0xffffff);
-            }
-          }
-        });
-      } else {
-        // No waste module, normal color
-        mesh.traverse((obj) => {
-          if (obj.material) {
-            obj.material.color = new THREE.Color(0xffffff);
-          }
-        });
-      }
-
-      this.setMesh(mesh);
-    } catch (error) {
-      console.error(`Error loading model ${modelName}:`, error);
-    }
+    const tintColor = new THREE.Color(tint);
+    this.mesh.traverse((obj) => {
+      const material = obj.material;
+      if (!material?.color) return;
+      if (material.userData.baseColor === undefined) material.userData.baseColor = material.color.getHex();
+      material.color.setHex(material.userData.baseColor).multiply(tintColor);
+    });
   }
 
   /**
@@ -456,7 +416,10 @@ export class Factory extends Building {
    * @param {number} currentTick 
    */
   simulate(city, currentTick = 0) {
-    const previousWasteAmount = this.waste ? this.waste.amount : 0;
+    // Subclasses set their values after the base constructor ran, so sync them here
+    this.power.required = this.energyConsumption;
+    this.waste.wasteType = this.getWasteType();
+    this.waste.productionRate = this.wasteProduction;
 
     super.simulate(city);
 
@@ -472,16 +435,6 @@ export class Factory extends Building {
     if (this.waste && wasteSystemUnlocked) {
       this.waste.simulate(city, currentTick);
 
-      // Refresh view if waste level changed significantly (for color update)
-      const currentWasteAmount = this.waste.amount;
-      if (Math.abs(currentWasteAmount - previousWasteAmount) >= 5 ||
-        (previousWasteAmount < 50 && currentWasteAmount >= 50) ||
-        (previousWasteAmount < 80 && currentWasteAmount >= 80) ||
-        (previousWasteAmount < 95 && currentWasteAmount >= 95) ||
-        (previousWasteAmount >= 95 && currentWasteAmount < 95) ||
-        (previousWasteAmount >= 100 && currentWasteAmount < 100)) {
-        this.refreshView();
-      }
     }
 
     // Apply waste efficiency penalty to production (only if waste system is unlocked)
@@ -530,6 +483,7 @@ export class Factory extends Building {
 
     // Check for missing resources and update status icon (every tick for real-time updates)
     this.#checkMissingResources();
+    this.#updateTint();
   }
 
   /**
@@ -714,8 +668,8 @@ export class Factory extends Building {
           <div style="background: #333; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 4px;">
             <div style="background: ${wasteColor}; height: 100%; width: ${wasteLevel}%; transition: width 0.3s;"></div>
           </div>
-          ${wasteLevel >= 95 ? '<div style="color: #f44336; font-size: 0.9em;">⚠️ Critical! Building stopped.</div>' : ''}
-          ${wasteLevel >= 80 && wasteLevel < 95 ? '<div style="color: #FF9800; font-size: 0.9em;">⚠️ Warning! Production -50%</div>' : ''}
+          ${wasteLevel >= 100 ? '<div style="color: #f44336; font-size: 0.9em;">⛔ Full! Production stopped – build a recycling center.</div>' : ''}
+          ${wasteLevel >= 95 && wasteLevel < 100 ? '<div style="color: #f44336; font-size: 0.9em;">⚠️ Critical! Production -50%</div>' : ''}
           ${wasteLevel >= 80 && wasteLevel < 95 ? '<div style="color: #FF9800; font-size: 0.9em;">⚠️ Warning! Production -20%</div>' : ''}
         </div>
       `;
@@ -728,7 +682,7 @@ export class Factory extends Building {
         <div style="padding: 8px; margin-top: 8px;">
           <button class="action-button" onclick="window.game?.upgradeFactory(${this.x}, ${this.y})" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
             <svg class="info-svg" style="margin: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
-            Upgrade (${upgradeCost.toLocaleString()} units)
+            Upgrade · 💰${upgradeCost.toLocaleString('en-US')}
           </button>
         </div>
       `;

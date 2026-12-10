@@ -39,7 +39,7 @@ export class Building extends SimObject {
     this.#statusIcon.visible = false;
     this.#statusIcon.material = new THREE.SpriteMaterial({ depthTest: false })
     this.#statusIcon.layers.set(1);
-    this.#statusIcon.scale.set(0.5, 0.5, 0.5);
+    this.#statusIcon.scale.set(0.42, 0.42, 0.42);
     this.add(this.#statusIcon);
   }
 
@@ -54,17 +54,17 @@ export class Building extends SimObject {
         case BuildingStatus.NoPower:
           this.#statusIcon.visible = true;
           this.#statusIcon.material.map = window.assetManager.statusIcons[BuildingStatus.NoPower];
-          this.#statusIcon.position.set(0, 0, 0); // Normal position
+          this.#statusIcon.position.set(0, 1.1, 0); // Floats above the building
           break;
         case BuildingStatus.NoRoadAccess:
           this.#statusIcon.visible = true;
           this.#statusIcon.material.map = window.assetManager.statusIcons[BuildingStatus.NoRoadAccess];
-          this.#statusIcon.position.set(0, 0, 0); // Normal position
+          this.#statusIcon.position.set(0, 1.1, 0); // Floats above the building
           break;
         case BuildingStatus.CriticalWaste:
           this.#statusIcon.visible = true;
           this.#statusIcon.material.map = window.assetManager.statusIcons[BuildingStatus.CriticalWaste];
-          this.#statusIcon.position.set(0, 1, 0); // Position above building for waste warning
+          this.#statusIcon.position.set(0, 1.1, 0); // Floats above the building
           break;
         case BuildingStatus.MissingResources:
           this.#statusIcon.visible = true;
@@ -75,7 +75,7 @@ export class Building extends SimObject {
             // Fallback: use NoPower icon or create a simple warning
             this.#statusIcon.material.map = window.assetManager.statusIcons?.[BuildingStatus.NoPower] || null;
           }
-          this.#statusIcon.position.set(0, 1.2, 0); // Position above building for resource warning
+          this.#statusIcon.position.set(0, 1.1, 0); // Floats above the building
           break;
         default:
           this.#statusIcon.visible = false;
@@ -86,14 +86,7 @@ export class Building extends SimObject {
   simulate(city) {
     super.simulate(city);
 
-    // Power consumption from energy pool
-    if (this.power.required > 0 && window.gameState) {
-      // Try to consume energy from pool
-      if (window.gameState.energy >= this.power.required) {
-        window.gameState.consumeEnergy(this.power.required);
-      }
-    }
-
+    // Energy is handed out by the city before buildings are simulated
     this.roadAccess.simulate(city);
 
     // Check waste status first (highest priority) - only if waste system is unlocked
@@ -104,14 +97,40 @@ export class Building extends SimObject {
       return; // Don't check other statuses if waste is critical
     }
 
-    // Check power status (from energy pool)
-    if (!this.power.isFullyPowered) {
-      this.setStatus(BuildingStatus.NoPower);
-    } else if (!this.roadAccess.value) {
+    // Without a road nothing works, so that is the first thing to report
+    if (!this.roadAccess.value) {
       this.setStatus(BuildingStatus.NoRoadAccess);
+    } else if (!this.power.isFullyPowered) {
+      this.setStatus(BuildingStatus.NoPower);
     } else {
       this.setStatus(BuildingStatus.Ok);
     }
+  }
+
+  /**
+   * Short human readable explanation of the current status
+   * @returns {{ ok: boolean, text: string }}
+   */
+  getStatusInfo() {
+    if (this.development?.state === 'abandoned') {
+      return { ok: false, text: 'Abandoned – it had no road or power for too long.' };
+    }
+    if (this.roadAccess.value === false) {
+      return { ok: false, text: 'No road nearby. Build a road within 3 tiles.' };
+    }
+    if (!this.power.isFullyPowered) {
+      return { ok: false, text: `No power. Needs ${this.power.required} energy per tick – build or upgrade power plants.` };
+    }
+    if (this.status === BuildingStatus.CriticalWaste) {
+      return { ok: false, text: 'Waste storage is full. Build a recycling center.' };
+    }
+    if (this.status === BuildingStatus.MissingResources) {
+      return { ok: false, text: 'Missing raw materials. Buy them in the Market.' };
+    }
+    if (this.development && this.development.state !== 'developed') {
+      return { ok: true, text: 'Under construction…' };
+    }
+    return { ok: true, text: 'Working normally.' };
   }
 
   dispose() {
@@ -133,9 +152,6 @@ export class Building extends SimObject {
       <span class="info-label">Name </span>
       <span class="info-value">${this.name}</span>
       <br>
-      <span class="info-label">Type </span>
-      <span class="info-value">${this.type}</span>
-      <br>
       <span class="info-label">Road Access </span>
       <span class="info-value">
         ${this.roadAccess.value ?
@@ -148,7 +164,7 @@ export class Building extends SimObject {
     if (this.power.required > 0) {
       const supplied = this.power.isFullyPowered ? this.power.required : 0;
       html += `
-        <span class="info-label">Power (kW) </span>
+        <span class="info-label">Power </span>
         <span class="info-value">${supplied}/${this.power.required} <svg class="info-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
         <br>`;
     }

@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   // Set the base directory
@@ -14,10 +13,17 @@ export default defineConfig({
   // Set the build output directory
   build: {
     outDir: '../dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    // Three.js gets its own file so browsers keep it cached between game updates
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ['three']
+        }
+      }
+    }
   },
-
-  plugins: [react()],
 
   resolve: {
     alias: {

@@ -42,7 +42,7 @@ export class FarmingArea extends Zone {
     super(x, y);
     this.name = generateFarmName();
     this.type = BuildingType.farming;
-    this.power.required = 2; // Düşük enerji tüketimi
+    this.power.required = 2; // Low energy use
 
     // Initialize waste module for farming (organic waste)
     this.waste.productionRate = 1.0; // Increased from 0.5

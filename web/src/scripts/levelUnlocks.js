@@ -129,102 +129,139 @@ export class LevelUnlocks {
   }
 
   /**
+   * What the player needs for the next level
+   * @param {object} gameState
+   * @returns {{ level: number, items: Array<{ emoji: string, label: string, current: number, target: number }>, hints: string[] } | null}
+   */
+  static getNextGoal(gameState) {
+    const level = gameState?.level ?? 1;
+    const next = level + 1;
+    const goal = this.levelGoals[next];
+    if (!goal) return null;
+    return {
+      level: next,
+      items: goal.items.map(([key, emoji, label, target]) => ({
+        emoji,
+        label,
+        target,
+        current: Math.round(gameState[key] ?? 0)
+      })),
+      hints: goal.hints
+    };
+  }
+
+  /**
+   * Targets shown to the player (must match levelConditions)
+   */
+  static levelGoals = {
+    2: {
+      items: [['wellbeing', '😊', 'Wellbeing', 55]],
+      hints: [
+        'Build houses next to a road and keep them powered.',
+        'Add a park near your homes.',
+        'Avoid power shortages – homes without power make people unhappy.'
+      ]
+    },
+    3: {
+      items: [['sustainability', '♻️', 'Sustainability', 40]],
+      hints: [
+        'Build more solar panels and upgrade them.',
+        'Keep all your power clean – the clean energy share counts.',
+        'Parks help a little. Factories lower sustainability.'
+      ]
+    },
+    4: {
+      items: [['sustainability', '♻️', 'Sustainability', 50]],
+      hints: [
+        'Build a Recycling Center and recycle the waste your factories make.',
+        'Sorting plants and water treatment raise sustainability too.'
+      ]
+    },
+    5: {
+      items: [['sustainability', '♻️', 'Sustainability', 70]],
+      hints: [
+        'Add wind turbines and upgrade your recycling buildings.',
+        'Keep recycling active – it gives a big bonus.',
+        'Turn leftover waste into energy instead of storing it.'
+      ]
+    },
+    6: {
+      items: [
+        ['wellbeing', '😊', 'Wellbeing', 75],
+        ['health', '❤️', 'Health', 70]
+      ],
+      hints: [
+        'Hospitals and parks raise health; pollution and full waste storage lower it.',
+        'Eco shops, parks and upgraded houses raise wellbeing.'
+      ]
+    }
+  };
+
+  /**
    * Get level information (title, description, features, tips)
-   * @param {number} level 
+   * @param {number} level
    * @returns {Object}
    */
   static getLevelInfo(level) {
     const levelInfo = {
       1: {
-        title: 'Basic Setup',
-        description: 'You have started building your city! Learn the basic systems and citizen needs.',
-        features: [
-          'Residence (Level 1)',
-          'Solar Panel',
-          'Textile Factory',
-          'Purchase Raw Materials',
-          'Money & Energy Pool',
-          'Citizen Indices'
-        ],
+        title: 'Getting Started',
+        description: 'Build homes, power them with the sun and start your first factory.',
+        features: ['🏠 House', '☀️ Solar Panel', '👕 Textile Factory', '🌳 Park', '🛣️ Road', '🧱 Buy raw materials'],
         tips: [
-          'Increase population by placing houses',
-          'Meet city energy needs by building solar panels',
-          'Monitor citizen health and wellbeing'
+          'Every building needs a road within 3 tiles',
+          'Solar panels power the whole city',
+          'Factories need workers from nearby houses'
         ]
       },
       2: {
-        title: 'Industry and Welfare',
-        description: 'Wellbeing has passed 50! Take the first step into industry.',
-        features: [
-          'Residence (Level 2)',
-          'Production Queue',
-          'Auto-Purchase'
-        ],
+        title: 'Growing City',
+        description: 'Wellbeing reached 55! Your citizens want shops, schools and hospitals.',
+        features: ['🏪 Eco Shop', '🏫 School', '🏥 Hospital', '🏠 House upgrades', '🛒 Auto-buy materials'],
         tips: [
-          'Increase income by producing and selling goods',
-          'Boost citizen welfare by reducing unemployment',
-          'Start paying attention to waste from industry'
+          'Schools raise education, hospitals raise health',
+          'Eco shops make citizens happier',
+          'Build more solar panels to raise sustainability'
         ]
       },
       3: {
-        title: 'Recycling and Savings',
-        description: 'Sustainability has passed 40! Professionalize waste management.',
-        features: [
-          'Recycling Center',
-          'Recycled Raw Materials',
-          'City Policies (HQ)',
-          'Waste Tracking System'
-        ],
+        title: 'Recycling',
+        description: 'Sustainability reached 40! Factories now produce waste – recycle it.',
+        features: ['♻️ Recycling Center', '🧲 Sorting Plant', '🚰 Water Treatment', '📢 Awareness Center', '🏛️ City policies', '📈 Statistics'],
         tips: [
-          'Save raw materials by recycling waste',
-          'Earn bonuses by increasing your Circular Score',
-          'Optimize efficiency with city policies'
+          'Full waste storage slows and then stops factories',
+          'Recycled materials are cheaper than new ones',
+          'Recycling raises sustainability'
         ]
       },
       4: {
-        title: 'Clean Energy and Crisis',
-        description: 'Environmental pressures are rising. Use wind power.',
-        features: [
-          'Wind Turbine',
-          'Waste-to-Energy Plant',
-          'Global Pollution Tracking',
-          'Energy Priority System'
-        ],
+        title: 'Clean Energy',
+        description: 'Sustainability reached 50! Pollution is now tracked – keep it low.',
+        features: ['🌬️ Wind Turbine', '🔥 Waste-to-Energy', '🏭 Pollution tracking', '⚡ Energy priority'],
         tips: [
-          'Increase clean energy capacity with wind power',
-          'Take precautions before pollution drops health index',
-          'Get double benefit by turning waste into energy'
+          'Wind turbines make more power than solar panels',
+          'Waste-to-Energy burns waste you cannot recycle',
+          'Pollution lowers health'
         ]
       },
       5: {
-        title: 'High Tech and Symbiosis',
-        description: 'Sustainability has passed 70! Equip the city with technology.',
-        features: [
-          'Technology Factory',
-          'Agricultural Areas',
-          'Hydroelectric Plant',
-          'Industrial Symbiosis',
-          'Residence (Level 3)'
-        ],
+        title: 'High Tech',
+        description: 'Sustainability reached 70! Unlock advanced industry and farming.',
+        features: ['💻 Tech Factory', '🌾 Farm', '🌊 Hydro Dam', '🏠 House level 3'],
         tips: [
-          'Enable resource sharing with industrial symbiosis',
-          'Meet food/organic needs with agricultural areas',
-          'Earn high profits with high-tech products'
+          'Tech products sell for a high price',
+          'Farms are good for health and sustainability',
+          'Hydro dams make lots of clean power'
         ]
       },
       6: {
         title: 'Net Zero City',
-        description: 'You are at the mastery level! You built the world\'s most livable city.',
-        features: [
-          'Steel Factory',
-          'Automotive Factory',
-          'Net Zero Bonuses',
-          'Achievements'
-        ],
+        description: 'Wellbeing 75 and health 70 – you built a truly livable circular city!',
+        features: ['🏗️ Steel Mill', '🚗 Car Factory'],
         tips: [
-          'Try to zero out your carbon footprint',
-          'Export the most advanced industrial products',
-          'Keep citizen happiness at maximum'
+          'Keep every score high',
+          'Recycle everything your heavy industry produces',
+          'Try a scenario from the main menu'
         ]
       }
     };
@@ -240,4 +277,3 @@ export class LevelUnlocks {
 
 // Global instance
 window.levelUnlocks = LevelUnlocks;
-

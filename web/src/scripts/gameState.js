@@ -6,17 +6,18 @@ export class GameState {
   constructor() {
     // Starting values
     this.money = 500000; // 💰
-    this.energy = 0; // ⚡ Start with 0 energy
+    this.energy = 0; // ⚡ Battery (energy left over from the last tick)
+    this.energyProducedThisTick = 0;
     this.level = 1;
     // XP is now a secondary progress mechanic (optional visualization)
     this.xp = 0;
     this.circularScore = 0;
 
     // City Indices (0-100) - from ScoringSystem
-    this.wellbeing = 50;       // 🟢 Wellbeing
-    this.education = 30;       // 🎓 Education
-    this.health = 70;          // 🏥 Health
-    this.sustainability = 0;   // ♻️ Sustainability
+    this.wellbeing = 40;       // 🟢 Wellbeing
+    this.education = 20;       // 🎓 Education
+    this.health = 65;          // 🏥 Health
+    this.sustainability = 5;   // ♻️ Sustainability
     this.managementScore = 0;  // ⭐ Management Score
 
     /**
@@ -73,7 +74,9 @@ export class GameState {
    * @param {number} amount 
    */
   addEnergy(amount) {
+    if (!(amount > 0)) return;
     this.energy += amount;
+    this.energyProducedThisTick += amount;
     this.updateUI();
   }
 
@@ -121,8 +124,6 @@ export class GameState {
         const previousLevel = this.level;
         this.level = nextLevel;
 
-        console.log(`Level up! Now level ${this.level}`);
-
         // Initialize market based on new level
         if (window.market) {
           window.market.initialize(this.level);
@@ -144,11 +145,10 @@ export class GameState {
    * @param {number} amount 
    */
   updateCircularScore(amount) {
-    this.circularScore += amount;
-    if (this.circularScore < 0) {
-      this.circularScore = 0;
+    // Recycling / waste processing feeds the sustainability index
+    if (window.scoringSystem && amount > 0) {
+      window.scoringSystem.addRecyclingActivity(amount);
     }
-    this.updateUI();
   }
 
   /**
@@ -174,9 +174,15 @@ export class GameState {
    * Update UI elements
    */
   updateUI() {
-    if (window.ui && window.ui.updateGameState) {
-      window.ui.updateGameState(this);
-    }
+    // Coalesce many changes per tick into a single DOM update
+    if (this._uiUpdatePending) return;
+    this._uiUpdatePending = true;
+    requestAnimationFrame(() => {
+      this._uiUpdatePending = false;
+      if (window.ui && window.ui.updateGameState) {
+        window.ui.updateGameState(this);
+      }
+    });
   }
 
   /**
@@ -203,14 +209,16 @@ export class GameState {
    */
   reset() {
     this.money = 500000;
-    this.energy = 0; // Start with 0 energy
+    this.energy = 0;
+    this.energyProducedThisTick = 0;
     this.level = 1;
     this.xp = 0;
     this.circularScore = 0;
-    this.wellbeing = 50;
-    this.education = 30;
-    this.health = 70;
-    this.sustainability = 0;
+    this.wellbeing = 40;
+    this.education = 20;
+    this.health = 65;
+    this.sustainability = 5;
+    this.population = 0;
     this.managementScore = 0;
     this.scenarioId = null;
     this.scenarioActive = false;

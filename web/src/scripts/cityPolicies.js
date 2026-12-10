@@ -14,10 +14,10 @@ export class CityPolicies {
     
     // Energy Crisis Mode - Priority order when energy is low
     this.energyCrisisPriority = [
-      'recycling',      // 1. Recycling centers (highest priority)
-      'factories',      // 2. Factories
-      'residential',    // 3. Residential
-      'commercial'      // 4. Commercial (lowest priority)
+      'residential',    // 1. Homes and public services (highest priority)
+      'recycling',      // 2. Recycling, sorting and water
+      'commercial',     // 3. Shops
+      'factories'       // 4. Factories and farms (lowest priority)
     ];
     
     // Auto-save enabled
@@ -114,15 +114,15 @@ export class CityPolicies {
     switch (this.taxPolicy) {
       case 'low':
         return {
-          money: 0,         // Normal money
-          population: 1.1,  // +10% population growth
-          waste: 1.0        // Normal waste
+          money: 0.85,      // -15% income
+          population: 1.25, // +25% population growth
+          waste: 1.0
         };
       case 'high':
         return {
-          money: 1.25,      // +25% money
-          population: 0,    // No population growth
-          waste: 1.15       // +15% waste
+          money: 1.2,       // +20% income
+          population: 0.6,  // -40% population growth
+          waste: 1.1        // +10% waste
         };
       case 'medium':
       default:
@@ -141,7 +141,7 @@ export class CityPolicies {
     this.recyclingPriority = 50;
     this.energyPolicy = 'balanced';
     this.productionEnvironmentBalance = 50;
-    this.energyCrisisPriority = ['recycling', 'factories', 'residential', 'commercial'];
+    this.energyCrisisPriority = ['residential', 'recycling', 'commercial', 'factories'];
     this.autoSave = true;
     this.autoSaveInterval = 30;
     this.productionMode = 'balanced';

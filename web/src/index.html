@@ -4,429 +4,160 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b2a41" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="CircularWorld – build a city where nothing goes to waste." />
   <title>CircularWorld</title>
   <link rel="stylesheet" href="/main.css">
-  <script type="module" src="./scripts/gameState.js"></script>
-  <script type="module" src="./scripts/scoringSystem.js"></script>
-  <script type="module" src="./scripts/resources.js"></script>
-  <script type="module" src="./scripts/cityPolicies.js"></script>
-  <script type="module" src="./scripts/globalPollution.js"></script>
-  <script type="module" src="./scripts/visualEffects.js"></script>
-  <script type="module" src="./scripts/levelUnlocks.js"></script>
-  <script type="module" src="./scripts/market.js"></script>
-  <script type="module" src="./scripts/tutorialState.js"></script>
-  <script type="module" src="./scripts/saveSystem.js"></script>
-  <script type="module" src="./scripts/scenarioSystem.js"></script>
-  <script type="module" src="./scripts/ui.js"></script>
-  <script type="module" src="./scripts/game.js"></script>
-  <script type="module" src="./scripts/devConsole.js"></script>
+  <script type="module" src="./scripts/main.js"></script>
 </head>
 
 <body>
   <!-- Welcome Screen -->
   <div id="welcome-screen" class="welcome-screen">
-    <div class="welcome-content">
-      <h1 class="welcome-title">CIRCULAR ECONOMY</h1>
-      <div class="welcome-form">
-        <p class="welcome-subtitle">Welcome! Enter your city name</p>
-        <div class="welcome-input-group">
-          <input type="text" id="city-name-input" class="welcome-input" placeholder="City Name" maxlength="30"
-            autocomplete="off">
-          <button id="welcome-ok-button" class="welcome-button">OK</button>
-        </div>
+    <div class="welcome-card">
+      <svg class="welcome-logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ade80"/><stop offset="1" stop-color="#0e9f6e"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg-logo)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M45.5 34.5a14 14 0 0 1-24.6 7.6"/><path d="M18.5 29.5a14 14 0 0 1 24.6-7.6"/><path d="M43.6 15.6v6.8h-6.8M20.4 48.4v-6.8h6.8"/></g><circle cx="32" cy="32" r="4" fill="#fff"/></svg>
+      <h1 class="welcome-title">CircularWorld</h1>
+      <p class="welcome-tagline">Build a city where nothing goes to waste.</p>
+      <label class="welcome-label" for="city-name-input">Name your city</label>
+      <input type="text" id="city-name-input" class="welcome-input" placeholder="My City" maxlength="24"
+        autocomplete="off" enterkeyhint="go" />
+      <button id="welcome-ok-button" class="welcome-button">Start a New City</button>
+      <button id="continue-button" class="welcome-button secondary" hidden>Continue Saved City</button>
+      <div class="welcome-progress" aria-hidden="true">
+        <div id="welcome-progress-bar"></div>
       </div>
+      <div id="welcome-progress-text" class="welcome-progress-text">Loading 3D models…</div>
     </div>
   </div>
+
   <div id="root-window" style="display: none;">
     <!-- Three.js adds a `canvas` element to this element-->
     <div id="render-target"></div>
-    <div id="loading" class="text-overlay">
-      <div>
-        LOADING...
-      </div>
-    </div>
-    <div id="paused-text" class="text-overlay" style="visibility: hidden;">
-      <div>
-        PAUSED
-      </div>
-    </div>
-    <div id="ui">
-      <div id="title-bar">
-        <div class="title-bar-left-items title-bar-items">
-          <div class="title-bar-stat" id="money-stat">
-            <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" />
-              <path d="M12 18V6" />
-            </svg>
-            <span id="money-display">500,000</span>
-          </div>
-          <span class="tb-sep">|</span>
-          <div class="title-bar-stat" id="energy-stat">
-            <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-            </svg>
-            <span id="energy-display">100</span>
-          </div>
-          <span class="tb-sep">|</span>
-          <div class="title-bar-stat">
-            <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-            <span id="level-display">Level 1</span>
-          </div>
-          <span class="tb-sep">|</span>
-          <div class="title-bar-stat">
-            <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            <span id="population-display">0</span>
-          </div>
-        </div>
-        <div class="title-bar-center-items title-bar-items">
-          <span id="city-name">My City</span>
-          <span>&nbsp;-&nbsp;</span>
-          <span id="sim-time">1/1/2023</span>
-        </div>
-        <div class="title-bar-right-items title-bar-items">
-          <img id="population-icon" src="icons/person.png">
-          <span id="population-counter">0</span>
-        </div>
-      </div>
-      <div id="scores-bar">
-        <div class="score-item" title="Well-being">
-          <span class="score-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <path
-                d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-            </svg>
-          </span>
-          <span class="score-label">Well-being</span>
-          <div class="score-bar-bg">
-            <div id="score-bar-wellbeing" class="score-bar-fill" style="width: 50%; background: #4CAF50;"></div>
-          </div>
-          <span id="score-val-wellbeing" class="score-val">50</span>
-        </div>
-        <div class="score-item" title="Education">
-          <span class="score-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-              <path d="M6 12v5c3.333 3 10.667 3 14 0v-5" />
-            </svg>
-          </span>
-          <span class="score-label">Education</span>
-          <div class="score-bar-bg">
-            <div id="score-bar-education" class="score-bar-fill" style="width: 30%; background: #2196F3;"></div>
-          </div>
-          <span id="score-val-education" class="score-val">30</span>
-        </div>
-        <div class="score-item" title="Health">
-          <span class="score-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <path
-                d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.505 4.045 3 5.5L12 21z" />
-              <path d="M12 5v14" />
-              <path d="M7 9h10" />
-            </svg>
-          </span>
-          <span class="score-label">Health</span>
-          <div class="score-bar-bg">
-            <div id="score-bar-health" class="score-bar-fill" style="width: 70%; background: #E91E63;"></div>
-          </div>
-          <span id="score-val-health" class="score-val">70</span>
-        </div>
-        <div class="score-item" title="Sustainability">
-          <span class="score-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-              <path d="M16 16h5v5" />
-            </svg>
-          </span>
-          <span class="score-label">Sust.</span>
-          <div class="score-bar-bg">
-            <div id="score-bar-sustainability" class="score-bar-fill" style="width: 0%; background: #8BC34A;"></div>
-          </div>
-          <span id="score-val-sustainability" class="score-val">0</span>
-        </div>
-        <div class="score-item" title="Management Score">
-          <span class="score-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <polygon
-                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-            </svg>
-          </span>
-          <span class="score-label">Management</span>
-          <span id="score-val-management" class="score-val" style="font-weight: bold; color: #FFD700;">0</span>
-        </div>
-      </div>
-      <div id="ui-toolbar" class="container">
-        <button id='button-select' class="ui-button selected" data-type="select" onclick="ui.onToolSelected(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
-            <path d="m13 13 6 6" />
-          </svg>
-        </button>
-        <button id='button-bulldoze' class="ui-button" data-type="bulldoze" onclick="ui.onToolSelected(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M3 6h18" />
-            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-            <line x1="10" y1="11" x2="10" y2="17" />
-            <line x1="14" y1="11" x2="14" y2="17" />
-          </svg>
-        </button>
-        <button id='button-residential' class="ui-button" data-type="residential" onclick="ui.onToolSelected(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-        </button>
-        <button id='button-commercial' class="ui-button" data-type="commercial" onclick="ui.onToolSelected(event)" title="Commercial">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z" />
-            <path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9" />
-            <path d="M12 3v6" />
-          </svg>
-        </button>
-        <button id='button-farming' class="ui-button" data-type="farming" onclick="ui.onToolSelected(event)"
-          title="Farming">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 9.8A7 7 0 0 1 11 20z" />
-            <path d="M11 20V10" />
-          </svg>
-        </button>
-        <button id='button-textile-factory' class="ui-button" data-type="textile-factory"
-          onclick="ui.onToolSelected(event)" title="Textile Factory">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M22 20H2v-7l5-4 5 4 5-4 5 4z" />
-            <path d="M17 18h1" />
-            <path d="M12 18h1" />
-            <path d="M7 18h1" />
-          </svg>
-        </button>
-        <button id='button-technology-factory' class="ui-button" data-type="technology-factory"
-          onclick="ui.onToolSelected(event)" title="Tech Factory">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <rect x="4" y="4" width="16" height="16" rx="2" ry="2" />
-            <rect x="9" y="9" width="6" height="6" />
-            <path d="M9 1v3" />
-            <path d="M15 1v3" />
-            <path d="M9 20v3" />
-            <path d="M15 20v3" />
-            <path d="M20 9h3" />
-            <path d="M20 15h3" />
-            <path d="M1 9h3" />
-            <path d="M1 15h3" />
-          </svg>
-        </button>
-        <button id='button-steel-factory' class="ui-button" data-type="steel-factory" onclick="ui.onToolSelected(event)"
-          title="Steel Factory">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M2 20h20" />
-            <path d="M5 20V8l7 4V8l7 4v8" />
-          </svg>
-        </button>
-        <button id='button-automotive-factory' class="ui-button" data-type="automotive-factory"
-          onclick="ui.onToolSelected(event)" title="Automotive Factory">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path
-              d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
-            <circle cx="7" cy="17" r="2" />
-            <path d="M9 17h6" />
-            <circle cx="17" cy="17" r="2" />
-          </svg>
-        </button>
-        <button id='button-recycling-center' class="ui-button" data-type="recycling-center"
-          onclick="ui.onToolSelected(event)" title="Recycling Center">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-            <path d="M16 16h5v5" />
-          </svg>
-        </button>
-        <button id='button-solar-panel' class="ui-button" data-type="solar-panel" onclick="ui.onToolSelected(event)"
-          title="Solar Panel">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2" />
-            <path d="M12 20v2" />
-            <path d="m4.93 4.93 1.41 1.41" />
-            <path d="m17.66 17.66 1.41 1.41" />
-            <path d="M2 12h2" />
-            <path d="M20 12h2" />
-            <path d="m6.34 17.66-1.41 1.41" />
-            <path d="m19.07 4.93-1.41 1.41" />
-          </svg>
-        </button>
-        <button id='button-wind-turbine' class="ui-button" data-type="wind-turbine" onclick="ui.onToolSelected(event)"
-          title="Wind Turbine">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4Z" />
-            <path d="M12 12c0 2.2 1.8 4 4 4s4-1.8 4-4-1.8-4-4-4-4 1.8-4 4Z" />
-            <path d="M12 12c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4Z" />
-            <path d="M12 2v10" />
-            <path d="M12 12v10" />
-            <path d="M12 12H2" />
-            <path d="M22 12H12" />
-          </svg>
-        </button>
-        <button id='button-hydro-plant' class="ui-button" data-type="hydro-plant" onclick="ui.onToolSelected(event)"
-          title="Hydro Plant">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M2 6c.6.5 1.2 1 2.5 1C5.8 7 7 6 8.5 6s2.7 1 4 1 2.7-1 4-1 2.7 1 4 1" />
-            <path d="M2 12c.6.5 1.2 1 2.5 1 1.3 0 2.5-1 4-1s2.7 1 4 1 2.7-1 4-1 2.7 1 4 1" />
-          </svg>
-        </button>
-        <button id='button-waste-to-energy' class="ui-button" data-type="waste-to-energy"
-          onclick="ui.onToolSelected(event)" title="Waste-to-Energy Plant">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
-            <path d="M21 16v5H16" />
-            <path d="M11 20H4v-5" />
-          </svg>
-        </button>
 
-        <button id='button-road' class="ui-button" data-type="road" onclick="ui.onToolSelected(event)" title="Road">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M12 3v18" />
-            <path d="M8 8h1" />
-            <path d="M8 12h1" />
-            <path d="M8 16h1" />
-            <path d="M15 8h1" />
-            <path d="M15 12h1" />
-            <path d="M15 16h1" />
-          </svg>
-        </button>
-        <button id='button-park' class="ui-button" data-type="park" onclick="ui.onToolSelected(event)" title="Park">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/>
-          </svg>
-        </button>
-        <button id='button-school' class="ui-button" data-type="school" onclick="ui.onToolSelected(event)" title="School">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3.333 3 10.667 3 14 0v-5"/>
-          </svg>
-        </button>
-        <button id='button-hospital' class="ui-button" data-type="hospital" onclick="ui.onToolSelected(event)" title="Hospital">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.505 4.045 3 5.5L12 21z"/><path d="M12 5v14"/><path d="M7 9h10"/>
-          </svg>
-        </button>
-        <button id='button-awareness-center' class="ui-button" data-type="awareness-center" onclick="ui.onToolSelected(event)" title="Awareness Center">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
-          </svg>
-        </button>
-        <button id='button-mrf' class="ui-button" data-type="mrf" onclick="ui.onToolSelected(event)" title="MRF">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-             <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-          </svg>
-        </button>
-        <button id='button-water-treatment' class="ui-button" data-type="water-treatment" onclick="ui.onToolSelected(event)" title="Water Treatment">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-          </svg>
-        </button>
-        <button id='button-pause' class="ui-button" onclick="ui.togglePause()" title="Pause">
-          <svg id='pause-button-icon' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <rect x="6" y="4" width="4" height="16" />
-            <rect x="14" y="4" width="4" height="16" />
-          </svg>
-        </button>
-        <button id='button-objectives' class="ui-button" onclick="ui.toggleObjectivesPanel()" title="Scenario Objectives">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <circle cx="12" cy="12" r="10"></circle>
-            <circle cx="12" cy="12" r="6"></circle>
-            <circle cx="12" cy="12" r="2"></circle>
-          </svg>
-        </button>
-        <button id='button-resources' class="ui-button" onclick="ui.toggleResourcePanel()" title="Resources">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" class="toolbar-svg">
-            <path d="m7.5 4.27 9 5.15" />
-            <path
-              d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-            <path d="m3.3 7 8.7 5 8.7-5" />
-            <path d="M12 22V12" />
-          </svg>
-        </button>
-        <button id='button-help' class="ui-button" onclick="ui.toggleHelpModal()" title="Help & Info">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="toolbar-svg">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-            <path d="M12 17h.01"></path>
-          </svg>
-        </button>
-      </div>
-      <div id="objectives-panel" class="container floating-panel" style="display: none;">
-        <div class="panel-header" style="justify-content: space-between;">
-          <h3 style="margin: 0;">🎯 Scenario Objectives</h3>
-          <button id="objectives-toggle-btn" class="ui-button" onclick="ui.minimizeObjectivesPanel()" style="min-width: 32px; padding: 4px; margin: 0; align-self: center;">➖</button>
+    <div id="loading" class="loading-overlay">
+      <div class="loading-card">
+        <div class="loading-spinner"></div>
+        <div id="loading-text">Building your city…</div>
+        <div class="welcome-progress">
+          <div id="loading-progress-bar"></div>
         </div>
-        <div id="objectives-content">
-          <div class="objective-section">
-            <h4 style="margin: 8px 0 4px 0; color: #4CAF50;">Win Conditions</h4>
-            <ul id="objectives-aim-list" style="margin: 0; padding-left: 20px; font-size: 0.9em; line-height: 1.4;"></ul>
+      </div>
+    </div>
+
+    <div id="ui">
+      <!-- Top HUD -->
+      <header id="hud">
+        <div class="hud-bar">
+          <button class="hud-stat" id="stat-money" title="Money – open the market">
+            <span class="hud-icon c-money"><svg class="icon " aria-hidden="true"><use href="#i-coin"></use></svg></span><span id="money-display">0</span>
+          </button>
+          <button class="hud-stat" id="stat-energy" title="Energy produced / needed per tick">
+            <span class="hud-icon c-energy"><svg class="icon " aria-hidden="true"><use href="#i-bolt"></use></svg></span><span id="energy-display">0/0</span>
+          </button>
+          <button class="hud-stat" id="stat-population" title="Population">
+            <span class="hud-icon c-people"><svg class="icon " aria-hidden="true"><use href="#i-people"></use></svg></span><span id="population-display">0</span>
+          </button>
+          <button class="hud-stat" id="stat-level" title="Level and next goal">
+            <span class="hud-icon c-level"><svg class="icon " aria-hidden="true"><use href="#i-star"></use></svg></span><span id="level-display">Lv 1</span>
+          </button>
+          <div class="hud-spacer"></div>
+          <div class="hud-city">
+            <span id="city-name">My City</span>
+            <span id="sim-time"></span>
           </div>
-          <div class="objective-section" style="margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">
-            <h4 style="margin: 0 0 4px 0; color: #2196F3;">Tips & Strategy</h4>
-            <ul id="objectives-tips-list" style="margin: 0; padding-left: 20px; font-size: 0.9em; line-height: 1.4; color: #ccc;"></ul>
-          </div>
+          <button class="hud-btn" id="btn-speed" title="Game speed">1×</button>
+          <button class="hud-btn" id="btn-pause" title="Pause (Space)" aria-label="Pause"><svg class="icon " aria-hidden="true"><use href="#i-pause"></use></svg></button>
+          <button class="hud-btn" id="btn-menu" title="Menu" aria-label="Menu"><svg class="icon " aria-hidden="true"><use href="#i-menu"></use></svg></button>
         </div>
-      </div>
-      <div id="info-panel" class="container">
-      </div>
-      <!-- Floating Resource Panel -->
-      <div id="resource-panel" class="floating-panel">
-        <div class="panel-header">
-          <span style="display: flex; align-items: center; gap: 8px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round" class="toolbar-svg" style="width: 18px; height: 18px;">
-              <path d="m7.5 4.27 9 5.15" />
-              <path
-                d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-              <path d="m3.3 7 8.7 5 8.7-5" />
-              <path d="M12 22V12" />
-            </svg>
-            Resources
-          </span>
-          <button class="panel-close" onclick="ui.toggleResourcePanel()">×</button>
+        <div class="hud-scores" id="scores-bar">
+          <button class="score-chip" data-score="wellbeing" title="Wellbeing"><svg class="icon c-wellbeing" aria-hidden="true"><use href="#i-smile"></use></svg><span class="score-name">Wellbeing</span><b id="score-val-wellbeing">0</b><span class="trend" id="score-trend-wellbeing"></span><i><s id="score-bar-wellbeing"></s></i></button>
+          <button class="score-chip" data-score="education" title="Education"><svg class="icon c-education" aria-hidden="true"><use href="#i-education"></use></svg><span class="score-name">Education</span><b id="score-val-education">0</b><span class="trend" id="score-trend-education"></span><i><s id="score-bar-education"></s></i></button>
+          <button class="score-chip" data-score="health" title="Health"><svg class="icon c-health" aria-hidden="true"><use href="#i-heart"></use></svg><span class="score-name">Health</span><b id="score-val-health">0</b><span class="trend" id="score-trend-health"></span><i><s id="score-bar-health"></s></i></button>
+          <button class="score-chip" data-score="sustainability" title="Sustainability"><svg class="icon c-sustainability" aria-hidden="true"><use href="#i-leaf"></use></svg><span class="score-name">Sustainability</span><b id="score-val-sustainability">0</b><span class="trend" id="score-trend-sustainability"></span><i><s id="score-bar-sustainability"></s></i></button>
+          <button class="score-chip" id="pollution-display" data-score="pollution" title="Pollution" hidden><svg class="icon c-pollution" aria-hidden="true"><use href="#i-factory"></use></svg><span class="score-name">Pollution</span><b id="pollution-value">0</b></button>
         </div>
-        <div class="panel-content">
+        <button id="goal-chip" class="goal-chip" hidden></button>
+      </header>
+
+      <div id="paused-text" class="paused-pill" hidden><svg class="icon " aria-hidden="true"><use href="#i-pause"></use></svg> Paused</div>
+
+      <!-- Camera buttons -->
+      <div id="camera-controls">
+        <button data-cam="rotate-left" title="Rotate left (Q)" aria-label="Rotate left"><svg class="icon " aria-hidden="true"><use href="#i-rotate-left"></use></svg></button>
+        <button data-cam="rotate-right" title="Rotate right (E)" aria-label="Rotate right"><svg class="icon " aria-hidden="true"><use href="#i-rotate-right"></use></svg></button>
+        <button data-cam="zoom-in" title="Zoom in (+)" aria-label="Zoom in"><svg class="icon " aria-hidden="true"><use href="#i-plus"></use></svg></button>
+        <button data-cam="zoom-out" title="Zoom out (-)" aria-label="Zoom out"><svg class="icon " aria-hidden="true"><use href="#i-minus"></use></svg></button>
+        <button data-cam="home" title="Back to City Hall" aria-label="Back to City Hall"><svg class="icon " aria-hidden="true"><use href="#i-home"></use></svg></button>
+      </div>
+
+      <!-- Active tool -->
+      <div id="tool-chip" class="tool-chip" hidden>
+        <span id="tool-chip-icon"></span>
+        <span class="tool-chip-text"><b id="tool-chip-name"></b><small id="tool-chip-hint"></small></span>
+        <button id="tool-chip-close" title="Stop (Esc)" aria-label="Stop"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+
+      <!-- Bottom dock -->
+      <nav id="dock">
+        <button class="dock-btn" data-tool="select" id="button-select"><svg class="icon " aria-hidden="true"><use href="#i-pointer"></use></svg><small>Inspect</small></button>
+        <button class="dock-btn dock-primary" id="button-build"><svg class="icon " aria-hidden="true"><use href="#i-crane"></use></svg><small>Build</small></button>
+        <button class="dock-btn" data-tool="road" id="button-road"><svg class="icon " aria-hidden="true"><use href="#i-road"></use></svg><small>Road</small></button>
+        <button class="dock-btn danger" data-tool="bulldoze" id="button-bulldoze"><svg class="icon " aria-hidden="true"><use href="#i-trash"></use></svg><small>Demolish</small></button>
+      </nav>
+
+      <!-- Build menu -->
+      <section id="build-menu" class="sheet" hidden>
+        <div class="sheet-header">
+          <h2>Build</h2><button class="sheet-close" data-close="build-menu" title="Close" aria-label="Close"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div class="build-tabs" id="build-tabs"></div>
+        <div class="build-grid" id="build-grid"></div>
+      </section>
+
+      <!-- Inspector -->
+      <aside id="info-panel" class="sheet inspector" hidden>
+        <div class="sheet-header">
+          <h2 id="info-title">Building</h2><button class="sheet-close" id="info-close" title="Close" aria-label="Close"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div id="info-content" class="sheet-body"></div>
+      </aside>
+
+      <!-- Menu -->
+      <section id="menu-sheet" class="sheet" hidden>
+        <div class="sheet-header">
+          <h2>Menu</h2><button class="sheet-close" data-close="menu-sheet" title="Close" aria-label="Close"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div class="menu-list" id="menu-list"></div>
+      </section>
+
+      <!-- Score details -->
+      <section id="score-sheet" class="sheet" hidden>
+        <div class="sheet-header">
+          <h2 id="score-sheet-title">City scores</h2><button class="sheet-close" data-close="score-sheet" title="Close" aria-label="Close"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div id="score-sheet-body" class="sheet-body"></div>
+      </section>
+
+      <!-- Goals -->
+      <section id="objectives-panel" class="sheet" hidden>
+        <div class="sheet-header">
+          <h2>Goals</h2><button class="sheet-close" data-close="objectives-panel" title="Close" aria-label="Close"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div id="objectives-content" class="sheet-body"></div>
+      </section>
+
+      <!-- Resources -->
+      <section id="resource-panel" class="sheet" hidden>
+        <div class="sheet-header">
+          <h2>Storage</h2><button class="sheet-close" data-close="resource-panel" title="Close" aria-label="Close"><svg class="icon " aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div class="sheet-body resource-sections">
           <div class="resource-section">
-            <div class="resource-section-title">Raw Materials</div>
+            <div class="resource-section-title">Raw materials</div>
             <div id="raw-materials-list" class="resource-list"></div>
           </div>
           <div class="resource-section">
@@ -442,34 +173,28 @@
             <div id="recycled-list" class="resource-list"></div>
           </div>
         </div>
-      </div>
-      <div id="instructions">
-        INTERACT - Left Mouse<br>
-        ROTATE - Right Mouse<br>
-        PAN - Control + Right Mouse<br>
-        ZOOM - Scroll
-      </div>
-      <div id="version">
-        v0.3.0
-      </div>
-      <!-- Tutorial Panel -->
-      <div id="tutorial-panel" class="tutorial-panel" style="display: none;">
-        <button id="tutorial-collapse-btn" class="tutorial-collapse-btn" onclick="ui.toggleTutorialMinimize()">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-        </button>
-        <div class="tutorial-content">
+      </section>
 
-
-          <div class="tutorial-title" id="tutorial-title"></div>
-          <div id="tutorial-body-collapse">
-            <div class="tutorial-text" id="tutorial-text"></div>
-            <div class="tutorial-footer">
-              <button id="tutorial-next-btn" class="tutorial-next-button" onclick="ui.nextTutorialStep()">Next
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; margin-left: 4px;"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
-            </div>
-          </div>
+      <!-- Tutorial coach -->
+      <div id="tutorial-panel" class="tutorial-card" hidden>
+        <div class="tutorial-progress">
+          <div id="tutorial-progress-bar"></div>
+        </div>
+        <div class="tutorial-head">
+          <span id="tutorial-step-count"></span>
+          <button id="tutorial-collapse-btn" class="tutorial-icon-btn" title="Minimize">–</button>
+          <button id="tutorial-skip-btn" class="tutorial-icon-btn" title="Skip the tutorial">Skip</button>
+        </div>
+        <div id="tutorial-body-collapse">
+          <h3 id="tutorial-title"></h3>
+          <p id="tutorial-text"></p>
+          <div id="tutorial-task" class="tutorial-task"></div>
+          <div id="tutorial-hint" class="tutorial-hint" hidden></div>
+          <button id="tutorial-next-btn" class="tutorial-next-button">Next</button>
         </div>
       </div>
+
+      <div id="toast-container" aria-live="polite"></div>
 
       <!-- Quiz Modal -->
       <div id="quiz-modal" class="level-up-modal-overlay" style="display: none;">
@@ -501,58 +226,44 @@
           <div class="scenario-cards">
             <!-- The Waste Crisis -->
             <div class="scenario-card" data-scenario="waste-crisis" onclick="window.scenarioSystem.selectScenario('waste-crisis')">
-              <div class="scenario-card-accent" style="background: linear-gradient(135deg, #880E4F, #E91E63);"></div>
-              <div class="scenario-card-icon"></div>
+              <div class="scenario-cover"><img src="/images/scenarios/waste-crisis.webp" alt="" loading="lazy" decoding="async"><span class="scenario-badge">Hard<span class="difficulty-dots" aria-label="Difficulty 3 of 4"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span></span></div>
               <h3 class="scenario-card-title">The Waste Crisis</h3>
-              <div class="scenario-card-difficulty">
-                <span class="scenario-star filled">★</span><span class="scenario-star filled">★</span><span class="scenario-star filled">★</span><span class="scenario-star">★</span>
-                <span class="scenario-difficulty-label">Hard</span>
-              </div>
               <p class="scenario-card-desc">The previous administration left the city drowning in garbage. Factories are polluting and waste is everywhere.</p>
               <div class="scenario-card-objectives">
-                <div class="scenario-objective-item">Sustainability &ge; 70</div>
-                <div class="scenario-objective-item">Health &ge; 70</div>
-                <div class="scenario-objective-item">3+ Recycling Centers</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Sustainability &ge; 70</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Health &ge; 70</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>3+ Recycling Centers</div>
               </div>
-              <button class="scenario-card-btn" style="background: linear-gradient(135deg, #880E4F, #E91E63);">Start</button>
+              <button class="scenario-card-btn">Start Scenario</button>
             </div>
 
             <!-- Resource Scarcity -->
             <div class="scenario-card" data-scenario="resource-scarcity" onclick="window.scenarioSystem.selectScenario('resource-scarcity')">
-              <div class="scenario-card-accent" style="background: linear-gradient(135deg, #0D47A1, #2196F3);"></div>
-              <div class="scenario-card-icon"></div>
+              <div class="scenario-cover"><img src="/images/scenarios/resource-scarcity.webp" alt="" loading="lazy" decoding="async"><span class="scenario-badge">Medium<span class="difficulty-dots" aria-label="Difficulty 2 of 4"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span></div>
               <h3 class="scenario-card-title">Resource Scarcity</h3>
-              <div class="scenario-card-difficulty">
-                <span class="scenario-star filled">★</span><span class="scenario-star filled">★</span><span class="scenario-star">★</span><span class="scenario-star">★</span>
-                <span class="scenario-difficulty-label">Medium</span>
-              </div>
               <p class="scenario-card-desc">An island city with extremely limited natural resources. Teach the city to survive totally on recycled goods.</p>
               <div class="scenario-card-objectives">
-                <div class="scenario-objective-item">Management &ge; 80</div>
-                <div class="scenario-objective-item">Money &ge; 500K</div>
-                <div class="scenario-objective-item">Zero Raw Input</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Management &ge; 80</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Money &ge; 500K</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Zero Raw Input</div>
               </div>
-              <button class="scenario-card-btn" style="background: linear-gradient(135deg, #0D47A1, #2196F3);">Start</button>
+              <button class="scenario-card-btn">Start Scenario</button>
             </div>
 
             <!-- Industrial Transition -->
             <div class="scenario-card" data-scenario="industrial-transition" onclick="window.scenarioSystem.selectScenario('industrial-transition')">
-              <div class="scenario-card-accent" style="background: linear-gradient(135deg, #E65100, #FF9800);"></div>
-              <div class="scenario-card-icon"></div>
+              <div class="scenario-cover"><img src="/images/scenarios/industrial-transition.webp" alt="" loading="lazy" decoding="async"><span class="scenario-badge">Very Hard<span class="difficulty-dots" aria-label="Difficulty 4 of 4"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></span></div>
               <h3 class="scenario-card-title">Industrial Transition</h3>
-              <div class="scenario-card-difficulty">
-                <span class="scenario-star filled">★</span><span class="scenario-star filled">★</span><span class="scenario-star filled">★</span><span class="scenario-star filled">★</span>
-                <span class="scenario-difficulty-label">Very Hard</span>
-              </div>
               <p class="scenario-card-desc">A rich but highly polluting industrial powerhouse. Transition to green energy without crashing the economy.</p>
               <div class="scenario-card-objectives">
-                <div class="scenario-objective-item">Management &ge; 90</div>
-                <div class="scenario-objective-item">Sustainability &ge; 60</div>
-                <div class="scenario-objective-item">Health &ge; 60</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Management &ge; 90</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Sustainability &ge; 60</div>
+                <div class="scenario-objective-item"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg>Health &ge; 60</div>
               </div>
-              <button class="scenario-card-btn" style="background: linear-gradient(135deg, #E65100, #FF9800);">Start</button>
+              <button class="scenario-card-btn">Start Scenario</button>
             </div>
           </div>
+          <button class="welcome-button secondary" style="max-width: 360px; margin: 16px auto 0; display: block;" onclick="window.scenarioSystem.hideScenarioSelection()">Keep Building My Own City</button>
         </div>
       </div>
 
@@ -562,83 +273,64 @@
       <!-- Scenario Objectives HUD -->
       <div id="scenario-objectives" class="scenario-objectives-panel" style="display: none;">
         <div class="scenario-objectives-header" onclick="window.ui.toggleScenarioObjectives()">
-          <span id="scenario-objectives-icon">🎯</span>
+          <span id="scenario-objectives-icon"><svg class="icon " aria-hidden="true"><use href="#i-target"></use></svg></span>
           <span id="scenario-objectives-title">Objectives</span>
           <span id="scenario-objectives-toggle">▼</span>
         </div>
         <div id="scenario-objectives-body" class="scenario-objectives-body"></div>
       </div>
 
-      <!-- Help & Info Modal -->
+
+      <!-- Help -->
       <div id="help-modal" class="level-up-modal-overlay" style="display: none;">
-        <div class="level-up-modal" style="max-width: 700px; max-height: 80vh; overflow-y: auto; color: #fff;">
-          <h2 style="text-align: center; margin-bottom: 16px; color: #fff;">📖 Game Guide</h2>
-          <div style="margin-bottom: 20px;">
-            <h3 style="color: #4CAF50; margin-bottom: 8px;">🏗️ Building Tools</h3>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Residential</td><td style="padding: 6px; color: #ddd;">Houses citizens. Needs road + power. Generates waste.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9"/><path d="M12 3v6"/></svg> Commercial</td><td style="padding: 6px; color: #ddd;">Shops that boost Wellbeing and income.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 9.8A7 7 0 0 1 11 20z"/><path d="M11 20V10"/></svg> Farming</td><td style="padding: 6px; color: #ddd;">Organic goods. Great for Sustainability and Health.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M22 20H2v-7l5-4 5 4 5-4 5 4z"/></svg> Textile Factory</td><td style="padding: 6px; color: #ddd;">Clothing from raw fabric. Pollutes slightly.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/></svg> Tech Factory</td><td style="padding: 6px; color: #ddd;">Electronics. High income, some pollution.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M2 20h20"/><path d="M5 20V8l7 4V8l7 4v8"/></svg> Steel Factory</td><td style="padding: 6px; color: #ddd;">Heavy industry. Big money, heavy pollution.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg> Automotive</td><td style="padding: 6px; color: #ddd;">Vehicles. High income. Needs steel + electronics.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Recycling Center</td><td style="padding: 6px; color: #ddd;">Waste to recycled materials. Massive Sustainability!</td></tr>
-            </table>
+        <div class="level-up-modal" style="max-width: 640px; color: #fff; padding: 18px;">
+          <h2 style="text-align: center; margin: 0 0 12px; color: #fff;">📖 How to play</h2>
+          <div class="help-grid">
+            <section>
+              <h3>🎯 Goal</h3>
+              Grow a happy city that wastes nothing. Raise the four city scores to unlock new buildings – up to
+              Level 6.
+            </section>
+            <section>
+              <h3>🔁 How your city works</h3>
+              <div class="help-flow">
+                <span>🛣️ Road</span>→<span>⚡ Power</span>→<span>🏠 Homes</span>→<span>👷 Workers</span>→<span>🏭 Factories</span>→<span>💰 Sales</span>
+              </div>
+              <ul style="margin-top: 8px;">
+                <li>Every building needs a <b>road within 3 tiles</b>. Without it nothing works.</li>
+                <li>Power plants feed the whole city. Watch <b>⚡ produced / needed</b> at the top – red means a
+                  shortage.</li>
+                <li>Factories need workers, so build houses close to them.</li>
+                <li>Products sell automatically. Raw materials can be bought in the Market.</li>
+                <li>From Level 3, factories make waste. Recycle it – full waste storage stops production.</li>
+              </ul>
+            </section>
+            <section>
+              <h3>🖐️ Controls</h3>
+              <ul>
+                <li><b>Tap</b> a tile to use the current tool. <b>Drag</b> to move the map.</li>
+                <li><b>Pinch</b> to zoom, <b>twist</b> two fingers to rotate (or use the ⟲ ⟳ buttons).</li>
+                <li>With the <b>Road</b> tool, drag across the map to draw a whole road.</li>
+                <li>Mouse: right-drag rotates, wheel zooms. Keys: WASD move, Q/E rotate, Space pause, Esc cancel.</li>
+              </ul>
+            </section>
+            <section>
+              <h3>📊 Scores</h3>
+              Tap any score at the top to see exactly what raises or lowers it.
+              <ul style="margin-top: 6px;">
+                <li>😊 Wellbeing – homes, parks, shops, a working power grid.</li>
+                <li>🎓 Education – schools, awareness centers.</li>
+                <li>❤️ Health – hospitals, parks, clean water, little pollution.</li>
+                <li>♻️ Sustainability – clean energy, recycling, closing the loop.</li>
+              </ul>
+            </section>
           </div>
-          <div style="margin-bottom: 20px;">
-            <h3 style="color: #2196F3; margin-bottom: 8px;">⚡ Energy &amp; Infrastructure</h3>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/></svg> Solar Panel</td><td style="padding: 6px; color: #ddd;">Clean energy. Boosts Sustainability. No pollution.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4Z"/><path d="M12 12c0 2.2 1.8 4 4 4s4-1.8 4-4-1.8-4-4-4-4 1.8-4 4Z"/><path d="M12 12c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4Z"/></svg> Wind Turbine</td><td style="padding: 6px; color: #ddd;">Best clean energy. Highest Sustainability boost.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M2 6c.6.5 1.2 1 2.5 1C5.8 7 7 6 8.5 6s2.7 1 4 1 2.7-1 4-1 2.7 1 4 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 1.3 0 2.5-1 4-1s2.7 1 4 1 2.7-1 4-1 2.7 1 4 1"/></svg> Hydro Plant</td><td style="padding: 6px; color: #ddd;">Powerful renewable. Good Wellbeing + Sustainability.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> Waste-to-Energy</td><td style="padding: 6px; color: #ddd;">Burns waste for power. Slightly hurts Health.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg> Road</td><td style="padding: 6px; color: #ddd;">Connects buildings. Required for buildings to function!</td></tr>
-            </table>
-          </div>
-          <div style="margin-bottom: 20px;">
-            <h3 style="color: #E91E63; margin-bottom: 8px;">🏛️ Public Services</h3>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg> Park</td><td style="padding: 6px; color: #ddd;">Small Wellbeing and Health boost. Cheap.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3.333 3 10.667 3 14 0v-5"/></svg> School</td><td style="padding: 6px; color: #ddd;">Major Education boost. Better economy.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.505 4.045 3 5.5L12 21z"/></svg> Hospital</td><td style="padding: 6px; color: #ddd;">Big Health boost. Essential for citizens.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> Awareness Center</td><td style="padding: 6px; color: #ddd;">Education + Sustainability. Circular economy.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg> MRF</td><td style="padding: 6px; color: #ddd;">Sorts waste for recycling. Big Sustainability.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> Water Treatment</td><td style="padding: 6px; color: #ddd;">Cleans wastewater. Boosts Sustainability.</td></tr>
-            </table>
-          </div>
-          <div style="margin-bottom: 20px;">
-            <h3 style="color: #FF9800; margin-bottom: 8px;">📊 Score System</h3>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #4CAF50;">Wellbeing</td><td style="padding: 6px; color: #ddd;">Citizen happiness. Commercial zones, parks, employment.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #2196F3;">Education</td><td style="padding: 6px; color: #ddd;">Knowledge level. Schools and awareness centers.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #E91E63;">Health</td><td style="padding: 6px; color: #ddd;">Public health. Hospitals help, factories hurt.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #8BC34A;">Sustainability</td><td style="padding: 6px; color: #ddd;">How green. Recycling, renewables boost. Factories decrease.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #FFD700;">Management Score</td><td style="padding: 6px; color: #ddd;">Average of all four. Key metric for winning!</td></tr>
-            </table>
-          </div>
-          <div style="margin-bottom: 20px;">
-            <h3 style="color: #9C27B0; margin-bottom: 8px;">🔧 Toolbar Buttons</h3>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg> Select</td><td style="padding: 6px; color: #ddd;">Click buildings to view info and upgrade.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg> Bulldoze</td><td style="padding: 6px; color: #ddd;">Demolish buildings. No refunds!</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause</td><td style="padding: 6px; color: #ddd;">Pause simulation. Plan without pressure.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> Objectives</td><td style="padding: 6px; color: #ddd;">Toggle scenario objectives &amp; tips panel.</td></tr>
-              <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 6px; font-weight: bold; color: #fff; white-space: nowrap;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg> Resources</td><td style="padding: 6px; color: #ddd;">View raw materials, products, waste and trade.</td></tr>
-            </table>
-          </div>
-          <div style="margin-bottom: 16px; padding: 12px; background: rgba(76,175,80,0.1); border: 1px solid rgba(76,175,80,0.3); border-radius: 8px;">
-            <h3 style="color: #4CAF50; margin: 0 0 8px 0;">💡 Key Tips</h3>
-            <ul style="margin: 0; padding-left: 20px; font-size: 0.9em; line-height: 1.6; color: #ddd;">
-              <li>Buildings need <strong style="color:#fff;">road access</strong> AND <strong style="color:#fff;">energy</strong> to develop.</li>
-              <li>Factories produce goods but also <strong style="color:#fff;">pollution and waste</strong>.</li>
-              <li>Use <strong style="color:#fff;">Recycling Centers</strong> to turn waste into recycled materials.</li>
-              <li>Balance economy (factories) with environment (renewables, recycling).</li>
-              <li>The <strong style="color:#fff;">Management Score</strong> is the average of all four scores.</li>
-              <li>Click a building to see details and <strong style="color:#fff;">upgrade</strong> it for better output.</li>
-            </ul>
-          </div>
-          <button class="action-button" onclick="ui.toggleHelpModal()" style="width: 100%; margin-top: 8px; font-size: 1em;">Close</button>
+          <p style="margin: 10px 0 0; font-size: 12px; color: var(--muted); text-align: center;">
+            3D models are used under their creators' licenses –
+            <a href="/models/CREDITS.txt" target="_blank" rel="noopener" style="color: inherit;">credits</a>
+          </p>
+          <button class="action-button" onclick="ui.toggleHelpModal()"
+            style="width: 100%; margin-top: 12px; min-height: 46px; font-size: 1em;">Got it</button>
         </div>
       </div>
 

@@ -31,6 +31,7 @@ export class MRF extends Building {
 
   constructor(x, y) {
     super(x, y);
+    this.power.required = this.energyConsumption;
     this.name = 'Material Recovery Facility (MRF)';
 
     this.jobs = {
@@ -52,6 +53,8 @@ export class MRF extends Building {
    */
   simulate(city, currentTick) {
     super.simulate(city, currentTick);
+
+    if (!this.power.isFullyPowered || !this.roadAccess.value) return;
 
     this.tickCounter++;
     if (this.tickCounter < this.processInterval) return;

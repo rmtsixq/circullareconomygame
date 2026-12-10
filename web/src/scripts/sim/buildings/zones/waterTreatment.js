@@ -28,6 +28,7 @@ export class WaterTreatmentPlant extends Building {
 
   constructor(x, y) {
     super(x, y);
+    this.power.required = this.energyConsumption;
     this.name = 'Water Treatment Plant';
 
     this.jobs = {
@@ -45,6 +46,8 @@ export class WaterTreatmentPlant extends Building {
 
   simulate(city, currentTick) {
     super.simulate(city, currentTick);
+
+    if (!this.power.isFullyPowered || !this.roadAccess.value) return;
 
     this.tickCounter++;
     if (this.tickCounter < this.processInterval) return;

@@ -399,10 +399,6 @@ export class Citizen {
 
     // If no jobs available, return null
     if (availableJobs.length === 0) {
-      // Debug: Log why no jobs found (only occasionally to avoid spam)
-      if (Math.random() < 0.01) { // 1% chance to log
-        console.log(`[Job Search] Citizen ${this.id} found no jobs. Residence at (${residenceTile.x}, ${residenceTile.y})`);
-      }
       return null;
     }
 
