@@ -120,78 +120,52 @@ export class RecyclingCenter extends Building {
     const rate = this.autoRecyclingRate;
     let totalRecycled = 0;
 
-    // Process global waste (from resourceManager)
+    // 1. Collect waste piled up at factories, shops and homes (trucks)
+    let collected = 0;
+    const collectLimit = rate * 3;
+    window.game?.city?.forEachBuilding((building) => {
+      const waste = building.waste;
+      if (collected >= collectLimit || !waste || waste.amount <= 0 || !waste.wasteType) return;
+      const take = waste.remove(Math.min(waste.amount, 2, collectLimit - collected));
+      collected += take;
+      if (this.wasteRecipes[waste.wasteType]) {
+        // Recyclable: straight to recycled material
+        const recycled = take * efficiency;
+        window.resourceManager.addResource(this.wasteRecipes[waste.wasteType], recycled);
+        totalRecycled += recycled;
+      } else {
+        // Organic waste goes to storage for farms, sorting plants and waste-to-energy
+        window.resourceManager.addResource(waste.wasteType, take);
+      }
+      window.globalPollution?.removeWaste(waste.wasteType, take * 0.1);
+    });
+
+    // 2. Recycle waste already in storage
     Object.entries(this.wasteRecipes).forEach(([wasteType, recycledType]) => {
       const wasteAmount = window.resourceManager.getResource(wasteType);
-
       if (wasteAmount > 0) {
-        // Process up to 'rate' amount per tick
         const toRecycle = Math.min(wasteAmount, rate);
         const recycledAmount = toRecycle * efficiency;
-
-        // Remove waste
         window.resourceManager.removeResource(wasteType, toRecycle);
-
-        // Add recycled material
         window.resourceManager.addResource(recycledType, recycledAmount);
-
         totalRecycled += recycledAmount;
       }
     });
 
-    // Process local waste from buildings in the city
-    if (window.game && window.game.city) {
-      let processedLocalWaste = 0;
-      const maxLocalWastePerTick = rate;
-
-      window.game.city.traverse((obj) => {
-        if (obj.building && obj.building.waste && processedLocalWaste < maxLocalWastePerTick) {
-          const waste = obj.building.waste;
-
-          // Check if this building has waste that we can recycle
-          if (waste.amount > 0 && waste.wasteType && this.wasteRecipes[waste.wasteType]) {
-            const recycledType = this.wasteRecipes[waste.wasteType];
-            const toRecycle = Math.min(waste.amount, 1); // Max 1 per building per tick for auto
-            const recycledAmount = toRecycle * efficiency;
-
-            // Remove from local waste
-            waste.remove(toRecycle);
-
-            // Refresh building view if waste was removed
-            if (toRecycle > 0 && typeof obj.building.refreshView === 'function') {
-              obj.building.refreshView();
-            }
-
-            // Add recycled material
-            window.resourceManager.addResource(recycledType, recycledAmount);
-
-            // Reduce global pollution
-            if (window.globalPollution) {
-              window.globalPollution.removeWaste(waste.wasteType, toRecycle * 0.1);
-            }
-
-            totalRecycled += recycledAmount;
-            processedLocalWaste += toRecycle;
-          }
-        }
-      });
-    }
-
-    // Add XP and update Circular Score based on total recycled amount
+    this.lastRecycled = totalRecycled;
     if (window.gameState && totalRecycled > 0) {
-      window.gameState.addXP(Math.floor(totalRecycled * 0.5)); // Less XP for auto (0.5x)
-      window.gameState.updateCircularScore(Math.floor(totalRecycled));
+      window.gameState.updateCircularScore(totalRecycled);
     }
   }
 
-  /**
-   * Get current recycling efficiency (with boost if active)
-   * @returns {number} 0-1
-   */
   get efficiency() {
     const baseEfficiency = this.efficiencyByLevel[this.level] || 0.5;
     const boost = this.boostRemaining > 0 ? this.boostEfficiencyBonus : 0;
-    return Math.min(1.0, baseEfficiency + boost);
+    let awareness = 0;
+    window.game?.city?.forEachBuilding((b) => {
+      if (b.type === 'awareness-center' && b.power?.isFullyPowered) awareness = 0.1;
+    });
+    return Math.min(1.0, baseEfficiency + boost + awareness);
   }
 
   /**
@@ -261,9 +235,6 @@ export class RecyclingCenter extends Building {
             waste.remove(toRecycle);
 
             // Refresh building view to update color based on new waste level
-            if (obj.building && typeof obj.building.refreshView === 'function') {
-              obj.building.refreshView();
-            }
 
             // Add recycled material
             window.resourceManager.addResource(recycledType, recycledAmount);
@@ -356,7 +327,7 @@ export class RecyclingCenter extends Building {
    * @returns {number}
    */
   getBaseCost() {
-    return 12000;
+    return window.buildCatalog?.getBuildCost(this.type) || 12000;
   }
 
   /**

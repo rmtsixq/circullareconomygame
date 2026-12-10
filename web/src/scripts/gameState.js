@@ -2,10 +2,18 @@
  * Game State Management
  * Manages money, energy, level, XP, and Circular Score
  */
+/** Money a new city starts with */
+export const STARTING_MONEY = 75000;
+
+/** Empty income/expense record for one tick */
+export function emptyLedger() {
+  return { sales: 0, tax: 0, upkeep: 0, purchases: 0, other: 0 };
+}
+
 export class GameState {
   constructor() {
     // Starting values
-    this.money = 500000; // 💰
+    this.money = STARTING_MONEY;
     this.energy = 0; // ⚡ Battery (energy left over from the last tick)
     this.energyProducedThisTick = 0;
     this.level = 1;
@@ -37,36 +45,62 @@ export class GameState {
      * @type {boolean}
      */
     this.scenarioActive = false;
+
+    /** Income and expenses collected during the current tick */
+    this.ledger = emptyLedger();
+    /** Income and expenses of the last finished tick (shown in the UI) */
+    this.lastLedger = emptyLedger();
+  }
+
+  /** Net money change of the last tick */
+  get netIncome() {
+    const l = this.lastLedger;
+    return l.sales + l.tax + l.other - l.upkeep - l.purchases;
   }
 
   /**
-   * Add money (applies tax policy multiplier if unlocked)
-   * @param {number} amount 
+   * Add money
+   * @param {number} amount
+   * @param {'sales'|'tax'|'other'} [kind] Ledger category
    */
-  addMoney(amount) {
-    // Apply tax policy multiplier (Level 4+)
-    if (window.cityPolicies && window.levelUnlocks &&
-      window.levelUnlocks.isUnlocked('hq-policy-panel', this.level)) {
-      const taxEffects = window.cityPolicies.getTaxPolicyEffects();
-      amount = amount * taxEffects.money;
-    }
-
+  addMoney(amount, kind = 'other') {
+    if (!(amount > 0)) return;
     this.money += amount;
+    this.ledger[kind] = (this.ledger[kind] || 0) + amount;
     this.updateUI();
   }
 
   /**
    * Spend money
-   * @param {number} amount 
+   * @param {number} amount
+   * @param {'purchases'|'upkeep'|null} [kind] Ledger category (construction is not counted)
    * @returns {boolean} True if successful, false if not enough money
    */
-  spendMoney(amount) {
+  spendMoney(amount, kind = null) {
     if (this.money >= amount) {
       this.money -= amount;
+      if (kind) this.ledger[kind] = (this.ledger[kind] || 0) + amount;
       this.updateUI();
       return true;
     }
     return false;
+  }
+
+  /**
+   * Pays a running cost even if it pushes the treasury into debt
+   * @param {number} amount
+   */
+  payUpkeep(amount) {
+    if (!(amount > 0)) return;
+    this.money -= amount;
+    this.ledger.upkeep += amount;
+    this.updateUI();
+  }
+
+  /** Closes the books of the current tick */
+  closeLedger() {
+    this.lastLedger = this.ledger;
+    this.ledger = emptyLedger();
   }
 
   /**
@@ -208,7 +242,9 @@ export class GameState {
    * Reset to initial state (for new game)
    */
   reset() {
-    this.money = 500000;
+    this.money = STARTING_MONEY;
+    this.ledger = emptyLedger();
+    this.lastLedger = emptyLedger();
     this.energy = 0;
     this.energyProducedThisTick = 0;
     this.level = 1;

@@ -78,7 +78,7 @@ export class SolarPanel extends Building {
    */
   getUpgradeCost() {
     // Base cost * 1.25^(current level) - reduced from 1.8
-    return Math.floor(this.getBaseCost() * Math.pow(1.25, this.level));
+    return Math.floor(this.getBaseCost() * 0.6 * this.level);
   }
 
   /**
@@ -86,7 +86,7 @@ export class SolarPanel extends Building {
    * @returns {number}
    */
   getBaseCost() {
-    return 15000;
+    return window.buildCatalog?.getBuildCost(this.type) || 15000;
   }
 
   /**

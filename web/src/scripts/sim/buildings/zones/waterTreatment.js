@@ -41,7 +41,7 @@ export class WaterTreatmentPlant extends Building {
   }
 
   getBaseCost() {
-    return 45000;
+    return window.buildCatalog?.getBuildCost(this.type) || 45000;
   }
 
   simulate(city, currentTick) {
@@ -88,8 +88,7 @@ export class WaterTreatmentPlant extends Building {
   }
 
   getUpgradeCost() {
-    const costs = { 1: 50000, 2: 70000 };
-    return costs[this.level] || 0;
+    return this.level >= this.maxLevel ? 0 : Math.floor(this.getBaseCost() * 0.8 * this.level);
   }
 
   refreshView() {

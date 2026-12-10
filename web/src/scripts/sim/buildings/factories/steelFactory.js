@@ -2,51 +2,62 @@ import { Factory } from '../factory.js';
 import { BuildingType } from '../buildingType.js';
 
 /**
- * Steel Factory - Produces steel and metal products
+ * Steel Mill - metal into beams and structures
+ * Every recipe also needs 2 water. A recipe marked `recycled` runs on
+ * recycled materials: cheaper, less waste, and it is preferred when available.
  */
 export class SteelFactory extends Factory {
   type = BuildingType.steelFactory;
-  
+
   constructor(x = 0, y = 0) {
     super(x, y);
     this.energyConsumption = 10;
-    this.baseWasteProduction = 5; // Increased from 2
-    this.requiredWorkers = 20; // Minimum 20 workers needed
-    
-    // Define recipes
+    this.baseWasteProduction = 1;
+    this.requiredWorkers = 8;
+
     this.recipes = [
       {
-        id: 'steel-basic',
-        name: 'Basic Steel',
-        inputs: { 'raw-metal': 3 },
+        id: 'steel-beam',
+        name: 'Steel Beam',
+        inputs: { 'raw-metal': 3, 'water': 2 },
         outputs: { 'steel-beam': 1 },
-        waste: { 'scrap-metal': 2 },
-        duration: 3, // reduced from 7
+        waste: { 'scrap-metal': 1.5 },
+        duration: 3,
         requiredLevel: 1
       },
       {
-        id: 'steel-advanced',
-        name: 'Advanced Steel',
-        inputs: { 'raw-metal': 4, 'recycled-metal': 1 },
+        id: 'steel-beam-recycled',
+        name: 'Steel Beam (scrap metal)',
+        inputs: { 'recycled-metal': 3, 'water': 2 },
+        outputs: { 'steel-beam': 1 },
+        waste: { 'scrap-metal': 0.5 },
+        duration: 3,
+        requiredLevel: 1,
+        recycled: true
+      },
+      {
+        id: 'steel-structure',
+        name: 'Steel Structure',
+        inputs: { 'raw-metal': 5, 'water': 2 },
         outputs: { 'steel-structure': 1 },
-        waste: { 'scrap-metal': 1.5 },
-        duration: 5, // reduced from 12
+        waste: { 'scrap-metal': 2 },
+        duration: 4,
         requiredLevel: 2
       },
       {
-        id: 'eco-steel',
-        name: 'Eco Steel',
-        inputs: { 'recycled-metal': 3 },
-        outputs: { 'steel-beam': 1 },
-        waste: { 'scrap-metal': 0.5 },
-        duration: 6, // reduced from 15
-        requiredLevel: 3
+        id: 'steel-structure-recycled',
+        name: 'Steel Structure (scrap metal)',
+        inputs: { 'recycled-metal': 5, 'water': 2 },
+        outputs: { 'steel-structure': 1 },
+        waste: { 'scrap-metal': 0.7 },
+        duration: 4,
+        requiredLevel: 2,
+        recycled: true
       }
     ];
   }
 
   getBaseCost() {
-    return 10000;
+    return window.buildCatalog?.getBuildCost(this.type) || 18000;
   }
 }
-

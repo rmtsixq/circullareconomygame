@@ -18,7 +18,7 @@ export class Park extends Building {
   }
 
   getBaseCost() {
-    return 10000;
+    return window.buildCatalog?.getBuildCost(this.type) || 10000;
   }
 
   simulate(city, currentTick) {

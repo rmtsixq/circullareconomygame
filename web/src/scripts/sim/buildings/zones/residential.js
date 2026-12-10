@@ -67,8 +67,11 @@ export class ResidentialZone extends Zone {
     super.simulate(city);
     this.residents.simulate(city);
 
-    // Update waste module
+    // Trash grows with the number of residents; awareness centers teach people to waste less
     if (this.waste) {
+      let aware = false;
+      city.forEachBuilding?.((b) => { if (b.type === 'awareness-center' && b.power?.isFullyPowered) aware = true; });
+      this.waste.productionRate = (0.2 + this.residents.count * 0.2) * (aware ? 0.75 : 1);
       this.waste.simulate(city, currentTick);
     }
 

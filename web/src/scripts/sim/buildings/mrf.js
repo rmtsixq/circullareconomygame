@@ -44,7 +44,7 @@ export class MRF extends Building {
   }
 
   getBaseCost() {
-    return 35000;
+    return window.buildCatalog?.getBuildCost(this.type) || 35000;
   }
 
   /**
@@ -121,8 +121,7 @@ export class MRF extends Building {
   }
 
   getUpgradeCost() {
-    const costs = { 1: 40000, 2: 60000 };
-    return costs[this.level] || 0;
+    return this.level >= this.maxLevel ? 0 : Math.floor(this.getBaseCost() * 0.8 * this.level);
   }
 
   refreshView() {

@@ -43,6 +43,7 @@ export class ResourceManager {
 
     // Resource limits (0 = unlimited)
     this.limits = {
+      'water': 1500,
       'textile-waste': 100,
       'e-waste': 100,
       'scrap-metal': 100,

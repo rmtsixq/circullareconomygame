@@ -25,9 +25,9 @@ export class FarmingArea extends Zone {
     // Level 2: 0.08 (12.5 ticks per product)
     // Level 3: 0.12 (8.3 ticks per product)
     const rates = {
-      1: 0.05,
-      2: 0.08,
-      3: 0.12
+      1: 0.12,
+      2: 0.16,
+      3: 0.2
     };
     return rates[this.development.level] || 0.05;
   }
@@ -45,7 +45,7 @@ export class FarmingArea extends Zone {
     this.power.required = 2; // Low energy use
 
     // Initialize waste module for farming (organic waste)
-    this.waste.productionRate = 1.0; // Increased from 0.5
+    this.waste.productionRate = 0; // farms consume organic waste instead of making it
     this.waste.wasteType = 'organic-waste';
     this.waste.productionInterval = 5; // Produce every 5 ticks
   }
@@ -58,54 +58,29 @@ export class FarmingArea extends Zone {
   simulate(city, currentTick = 0) {
     super.simulate(city);
 
-    // Update waste module
-    if (this.waste) {
-      this.waste.simulate(city, currentTick);
+    if (this.development.state !== 'developed' || !this.power.isFullyPowered ||
+      !this.roadAccess.value || !window.resourceManager) {
+      return;
     }
 
-    // Only produce if developed, powered, and has road access
-    if (this.development.state === 'developed' &&
-      this.power.isFullyPowered &&
-      this.roadAccess.value &&
-      window.resourceManager) {
+    // Organic waste from homes is the farm's fertilizer feedstock:
+    // with it the farm works 3x faster, without it only slowly
+    const organic = window.resourceManager.getResource('organic-waste');
+    const fed = organic >= 2;
+    this.isFed = fed;
+    this.productionProgress += this.productionRate * (fed ? 3 : 1);
 
-      // Increase production progress
-      this.productionProgress += this.productionRate;
-
-      // When progress reaches 1, produce a product
-      if (this.productionProgress >= 1) {
-        const productsToProduce = Math.floor(this.productionProgress);
-        this.productionProgress -= productsToProduce;
-
-        // Produce products based on level
-        for (let i = 0; i < productsToProduce; i++) {
-          // Level 1: fertilizer only
-          // Level 2: fertilizer and compost (50/50)
-          // Level 3: more compost
-          let productType;
-          if (this.development.level === 1) {
-            productType = 'fertilizer';
-          } else if (this.development.level === 2) {
-            productType = Math.random() < 0.5 ? 'fertilizer' : 'compost';
-          } else {
-            // Level 3: 30% fertilizer, 70% compost
-            productType = Math.random() < 0.3 ? 'fertilizer' : 'compost';
-          }
-
-          // Add product to global inventory
-          window.resourceManager.addResource(productType, 1);
-
-          // Add XP
-          if (window.gameState) {
-            window.gameState.addXP(2);
-          }
-
-          // Show production effect
-          if (window.visualEffects) {
-            window.visualEffects.showProductionEffect(this, 1, productType);
-          }
-        }
+    while (this.productionProgress >= 1) {
+      this.productionProgress -= 1;
+      if (fed && window.resourceManager.getResource('organic-waste') >= 2) {
+        window.resourceManager.removeResource('organic-waste', 2);
+        window.globalPollution?.removeWaste('organic-waste', 0.5);
+        window.gameState?.updateCircularScore(1);
       }
+      const level = this.development.level;
+      const productType = level === 1 || Math.random() < 0.5 ? 'fertilizer' : 'compost';
+      window.resourceManager.addResource(productType, 1);
+      window.visualEffects?.showProductionEffect(this, 1, productType);
     }
   }
 

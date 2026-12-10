@@ -27,7 +27,7 @@ export class Hospital extends Building {
   }
 
   getBaseCost() {
-    return 60000;
+    return window.buildCatalog?.getBuildCost(this.type) || 60000;
   }
 
   simulate(city, currentTick) {
@@ -53,8 +53,7 @@ export class Hospital extends Building {
   }
 
   getUpgradeCost() {
-    const costs = { 1: 50000, 2: 80000 };
-    return costs[this.level] || 0;
+    return this.level >= this.maxLevel ? 0 : Math.floor(this.getBaseCost() * 0.8 * this.level);
   }
 
   refreshView() {

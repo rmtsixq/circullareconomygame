@@ -1,3 +1,4 @@
+import { runEconomyTick } from './economy.js';
 import * as THREE from 'three';
 import { AssetManager } from './assets/assetManager.js';
 import { CameraManager } from './camera.js';
@@ -372,6 +373,8 @@ export class Game {
         window.market.autoBuyMaterials(window.resourceManager, window.gameState);
       }
     }
+
+    runEconomyTick(this.city, this.currentTick);
 
     window.gameState?.calculateCircularScore();
     window.gameState?.checkLevelUp();

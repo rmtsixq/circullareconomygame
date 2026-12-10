@@ -25,9 +25,9 @@ export class HydroPlant extends Building {
    * @type {Object}
    */
   energyProductionByLevel = {
-    1: 15,  // 15 energy per tick
-    2: 22,  // 22 energy per tick
-    3: 30   // 30 energy per tick
+    1: 30,
+    2: 42,
+    3: 55
   };
 
   constructor(x = 0, y = 0) {
@@ -78,7 +78,7 @@ export class HydroPlant extends Building {
    */
   getUpgradeCost() {
     // Base cost * 1.25^(current level) - reduced from 1.8
-    return Math.floor(this.getBaseCost() * Math.pow(1.25, this.level));
+    return Math.floor(this.getBaseCost() * 0.6 * this.level);
   }
 
   /**
@@ -86,7 +86,7 @@ export class HydroPlant extends Building {
    * @returns {number}
    */
   getBaseCost() {
-    return 30000;
+    return window.buildCatalog?.getBuildCost(this.type) || 30000;
   }
 
   /**

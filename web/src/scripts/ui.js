@@ -848,17 +848,17 @@ export class GameUI {
             <button class="action-button" onclick="ui.buyMaterial('${type}', 1)" 
               style="flex: 1; padding: 4px; font-size: 0.85em; ${!canAfford1 ? 'opacity: 0.5; cursor: not-allowed;' : ''}" 
               ${!canAfford1 ? 'disabled' : ''}>
-              1 Unit (${price.toFixed(0)} cr)
+              Buy 1<br><small>${price.toFixed(0)}</small>
             </button>
             <button class="action-button" onclick="ui.buyMaterial('${type}', 10)" 
               style="flex: 1; padding: 4px; font-size: 0.85em; ${!canAfford10 ? 'opacity: 0.5; cursor: not-allowed;' : ''}" 
               ${!canAfford10 ? 'disabled' : ''}>
-              10 Units (${(price * 10).toFixed(0)} cr)
+              Buy 10<br><small>${(price * 10).toFixed(0)}</small>
             </button>
             <button class="action-button" onclick="ui.buyMaterial('${type}', 50)" 
               style="flex: 1; padding: 4px; font-size: 0.85em; ${!canAfford50 ? 'opacity: 0.5; cursor: not-allowed;' : ''}" 
               ${!canAfford50 ? 'disabled' : ''}>
-              50 Units (${(price * 50).toFixed(0)} cr)
+              Buy 50<br><small>${(price * 50).toFixed(0)}</small>
             </button>
           </div>
         </div>

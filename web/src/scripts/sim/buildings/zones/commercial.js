@@ -122,6 +122,17 @@ export class CommercialZone extends Zone {
    * Get maximum inventory capacity
    * @returns {number}
    */
+  /**
+   * Products per tick this shop sells at the +20% Eco Shop price.
+   * Needs power, a road and staff: 2 per shop level at full staff.
+   */
+  get premiumSalesPerTick() {
+    if (!this.power.isFullyPowered || !this.roadAccess.value) return 0;
+    if (this.development?.state !== 'developed') return 0;
+    const staff = Math.min(1, this.jobs.workers.length / 2);
+    return 2 * this.level * staff;
+  }
+
   get maxInventory() {
     return this.maxInventoryByLevel[this.level] || 10;
   }
@@ -193,72 +204,8 @@ export class CommercialZone extends Zone {
       return;
     }
 
-    // 1. AUTO-PURCHASE: Buy products from global inventory
-    if (this.hasInventorySpace()) {
-      this.purchaseProgress += this.purchaseRate;
-
-      if (this.purchaseProgress >= 1) {
-        const productsToBuy = Math.floor(this.purchaseProgress);
-        this.purchaseProgress -= productsToBuy;
-
-        // Try to buy products (prioritize by price/value)
-        const productPriority = ['electric-car', 'laptop', 'electric-bike', 'steel-structure', 'smartphone', 'steel-beam', 'clothing'];
-
-        for (let i = 0; i < productsToBuy && this.hasInventorySpace(); i++) {
-          for (const productType of productPriority) {
-            const globalAmount = window.resourceManager.getResource(productType);
-            if (globalAmount > 0 && this.totalInventory < this.maxInventory) {
-              // Buy 1 product
-              window.resourceManager.removeResource(productType, 1);
-              this.inventory[productType] = (this.inventory[productType] || 0) + 1;
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    // 2. SALES: Sell products from inventory
-    const availableProducts = this.getAvailableProducts();
-    if (availableProducts.length > 0) {
-      this.salesProgress += this.salesRate;
-
-      if (this.salesProgress >= 1) {
-        const productsToSell = Math.floor(this.salesProgress);
-        this.salesProgress -= productsToSell;
-
-        // Sell products (prioritize higher value products)
-        const sortedProducts = availableProducts.sort((a, b) => {
-          return (this.productPrices[b] || 0) - (this.productPrices[a] || 0);
-        });
-
-        for (let i = 0; i < productsToSell && sortedProducts.length > 0; i++) {
-          const productType = sortedProducts[0];
-          if (this.inventory[productType] > 0) {
-            // Sell 1 product
-            this.inventory[productType]--;
-            const price = this.productPrices[productType] || 0;
-
-            // Earn money
-            window.gameState.addMoney(price);
-
-            // Add XP (small amount per sale)
-            window.gameState.addXP(0.5);
-
-            // Add Circular Score (eco shops contribute to circular economy)
-            window.gameState.updateCircularScore(0.2);
-
-            // Show sale effect
-            if (window.visualEffects) {
-              window.visualEffects.addEffect(this.x, this.y, `+${price} 💰`, 'success');
-            }
-
-            // Update sorted products list
-            sortedProducts.shift();
-          }
-        }
-      }
-    }
+    // Selling happens in the market: a staffed shop lets part of the
+    // products sell at the Eco Shop price (see premiumSalesPerTick)
   }
 
   /**
@@ -302,7 +249,7 @@ export class CommercialZone extends Zone {
    * @returns {number}
    */
   getBaseCost() {
-    return 10000;
+    return window.buildCatalog?.getBuildCost(this.type) || 10000;
   }
 
   /**
@@ -328,48 +275,11 @@ export class CommercialZone extends Zone {
       <span class="info-label">Level </span>
       <span class="info-value">${this.level}/${this.maxLevel}</span>
       <br>
-      <span class="info-label">Sales Rate </span>
-      <span class="info-value">${(this.salesRate * 100).toFixed(0)}% product/tick</span>
+      <span class="info-label">Premium sales </span>
+      <span class="info-value">${this.premiumSalesPerTick.toFixed(1)} products/tick at +20%</span>
       <br>
-      <span class="info-label">Purchase Rate </span>
-      <span class="info-value">${(this.purchaseRate * 100).toFixed(0)}% product/tick</span>
-      <br>
-      <span class="info-label">Inventory </span>
-      <span class="info-value">${this.totalInventory}/${this.maxInventory}</span>
-      <br>
+      ${this.jobs.workers.length === 0 ? '<div style="padding: 6px 0; color: #b8741c;">Needs workers from nearby houses to open.</div>' : ''}
     `;
-
-    // Show inventory
-    const hasProducts = this.totalInventory > 0;
-    if (hasProducts) {
-      html += `
-        <div class="info-heading" style="margin-top: 12px;">
-          <svg class="info-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
-          Stock
-        </div>`;
-      Object.entries(this.inventory).forEach(([product, amount]) => {
-        if (amount > 0) {
-          const price = this.productPrices[product] || 0;
-          const productNames = {
-            'clothing': 'Clothing',
-            'smartphone': 'Phone',
-            'laptop': 'Laptop',
-            'steel-beam': 'Steel Beam',
-            'steel-structure': 'Steel Structure',
-            'electric-car': 'Electric Car',
-            'electric-bike': 'Electric Bike'
-          };
-          html += `
-            <div style="padding: 4px 8px; margin: 2px 0; background-color: #22294160; border-radius: 4px;">
-              <span class="info-label">${productNames[product] || product}</span>
-              <span class="info-value">${amount}x (${price.toLocaleString()} 💰/unit)</span>
-            </div>
-          `;
-        }
-      });
-    } else {
-      html += `<div style="padding: 8px; color: #888; font-size: 0.9em;">Inventory empty - Waiting for products</div>`;
-    }
 
     html += this.jobs.toHTML();
 

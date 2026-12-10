@@ -25,9 +25,9 @@ export class WindTurbine extends Building {
    * @type {Object}
    */
   energyProductionByLevel = {
-    1: 12,  // 12 energy per tick (more than solar: 8)
-    2: 18,  // 18 energy per tick (more than solar: 13)
-    3: 28   // 28 energy per tick (more than solar: 20)
+    1: 14,
+    2: 21,
+    3: 30
   };
 
   constructor(x = 0, y = 0) {
@@ -78,7 +78,7 @@ export class WindTurbine extends Building {
    */
   getUpgradeCost() {
     // Base cost * 1.25^(current level) - reduced from 1.8
-    return Math.floor(this.getBaseCost() * Math.pow(1.25, this.level));
+    return Math.floor(this.getBaseCost() * 0.6 * this.level);
   }
 
   /**
@@ -86,7 +86,7 @@ export class WindTurbine extends Building {
    * @returns {number}
    */
   getBaseCost() {
-    return 20000;
+    return window.buildCatalog?.getBuildCost(this.type) || 20000;
   }
 
   /**

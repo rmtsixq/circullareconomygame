@@ -37,11 +37,17 @@ export class ResidentsModule extends SimModule {
 
   /**
    * Maximum number of residents that can live in this building
-   * Fixed at 3 per house as per Circular World design document
+   * Grows with the house level (4 / 6 / 8)
    * @returns {number}
    */
   get maximum() {
-    return config.modules.residents.maxResidents || 3;
+    const byLevel = config.modules.residents.maxResidentsByLevel;
+    return byLevel?.[(this.#zone.development?.level ?? 1) - 1] ?? 4;
+  }
+
+  /** Citizens living here (copy) */
+  get list() {
+    return [...this.#residents];
   }
 
   /**

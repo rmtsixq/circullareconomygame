@@ -77,7 +77,10 @@ export class LevelUnlocks {
     'steel-factory': 6,
     'automotive-factory': 6,
     'net-zero-bonus': 6,
-    'achievements': 6
+    'achievements': 6,
+    // Not part of the game (exploitable trade, placeholder research tree)
+    'hq-trade': 99,
+    'hq-research': 99
   };
 
   /**

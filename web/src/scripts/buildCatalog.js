@@ -16,6 +16,7 @@ export const BUILD_CATEGORIES = [
  * @property {string} emoji Icon
  * @property {string} category Category id
  * @property {number} cost Construction cost
+ * @property {number} upkeep Running cost per tick
  * @property {string} unlock Feature key in LevelUnlocks
  * @property {number} energy Energy used per tick (negative = produces)
  * @property {string} short One-line summary
@@ -26,107 +27,115 @@ export const BUILD_CATEGORIES = [
 export const BUILDINGS = {
   // ── City ────────────────────────────────────────────
   'road': {
-    name: 'Road', emoji: '🛣️', category: 'city', cost: 100, unlock: 'road', energy: 0,
+    name: 'Road', emoji: '🛣️', category: 'city', cost: 100, upkeep: 0, unlock: 'road', energy: 0,
     short: 'Connects buildings',
     description: 'Every building needs a road within 3 tiles to work. Drag across the map to draw a whole line.'
   },
   'residential': {
-    name: 'House', emoji: '🏠', category: 'city', cost: 2000, unlock: 'residential-level-1', energy: 5,
-    short: 'Homes for 3 citizens',
-    description: 'Citizens move in once it has road access and power. They work in nearby factories and shops.'
+    name: 'House', emoji: '🏠', category: 'city', cost: 2000, upkeep: 0, unlock: 'residential-level-1', energy: 5,
+    short: 'Homes for 4–8 citizens',
+    description: 'Citizens move in once it has road access and power. Every resident pays tax, and residents with a job pay much more – so build workplaces nearby.'
   },
   'park': {
-    name: 'Park', emoji: '🌳', category: 'city', cost: 10000, unlock: 'park', energy: 0,
-    short: '+Wellbeing',
-    description: 'Green space that raises wellbeing and health. Needs no energy.'
+    name: 'Park', emoji: '🌳', category: 'city', cost: 6000, upkeep: 4, unlock: 'park', energy: 0,
+    short: '+Wellbeing +Health',
+    description: 'Green space that raises wellbeing and health. Each extra park helps a little less.'
   },
   'commercial': {
-    name: 'Eco Shop', emoji: '🏪', category: 'city', cost: 10000, unlock: 'commercial-zone', energy: 3,
-    short: 'Products sell for more',
-    description: 'While you own a shop, products sell for 15–20% more. Also provides jobs.'
+    name: 'Eco Shop', emoji: '🏪', category: 'city', cost: 9000, upkeep: 6, unlock: 'commercial-zone', energy: 3,
+    short: 'Sells products +20%',
+    description: 'A staffed shop sells some of your products directly to citizens for 20% more than the market pays. Bigger shops sell more. Also creates jobs.'
   },
   'school': {
-    name: 'School', emoji: '🏫', category: 'city', cost: 25000, unlock: 'school', energy: 3,
+    name: 'School', emoji: '🏫', category: 'city', cost: 20000, upkeep: 15, unlock: 'school', energy: 3,
     short: '+Education',
-    description: 'Raises the education score of the city.'
+    description: 'Raises education. Needs teachers (workers) from nearby houses to reach full effect.'
   },
   'hospital': {
-    name: 'Hospital', emoji: '🏥', category: 'city', cost: 60000, unlock: 'hospital', energy: 8,
+    name: 'Hospital', emoji: '🏥', category: 'city', cost: 35000, upkeep: 25, unlock: 'hospital', energy: 8,
     short: '+Health',
-    description: 'Raises the health score of the city.'
+    description: 'Raises health. Needs staff (workers) from nearby houses to reach full effect.'
   },
   'awareness-center': {
-    name: 'Awareness Center', emoji: '📢', category: 'city', cost: 40000, unlock: 'awareness-center', energy: 4,
-    short: '+Sustainability',
-    description: 'Teaches citizens to reduce and sort their waste.'
+    name: 'Awareness Center', emoji: '📢', category: 'city', cost: 25000, upkeep: 12, unlock: 'awareness-center', energy: 4,
+    short: '+Sustainability +Education',
+    description: 'Teaches citizens to reduce and sort waste: homes make 25% less trash and recycling becomes 10% more efficient.'
   },
 
   // ── Energy ──────────────────────────────────────────
   'solar-panel': {
-    name: 'Solar Panel', emoji: '☀️', category: 'energy', cost: 15000, unlock: 'solar-panel', energy: -8,
+    name: 'Solar Panel', emoji: '☀️', category: 'energy', cost: 12000, upkeep: 3, unlock: 'solar-panel', energy: -8,
     short: '+8 energy',
     description: 'Clean power: 8 energy per tick (13 and 20 after upgrades). Needs road access.'
   },
   'wind-turbine': {
-    name: 'Wind Turbine', emoji: '🌬️', category: 'energy', cost: 20000, unlock: 'wind-turbine', energy: -12,
-    short: '+12 energy',
-    description: 'Clean power: 12 energy per tick (18 and 28 after upgrades). Needs road access.'
+    name: 'Wind Turbine', emoji: '🌬️', category: 'energy', cost: 18000, upkeep: 4, unlock: 'wind-turbine', energy: -14,
+    short: '+14 energy',
+    description: 'Clean power: 14 energy per tick (21 and 30 after upgrades). Needs road access.'
   },
   'hydro-plant': {
-    name: 'Hydro Dam', emoji: '🌊', category: 'energy', cost: 30000, unlock: 'hydro-plant', energy: -15,
-    short: '+15 energy',
-    description: 'Clean power: 15 energy per tick (22 and 30 after upgrades). Needs road access.'
+    name: 'Hydro Dam', emoji: '🌊', category: 'energy', cost: 40000, upkeep: 8, unlock: 'hydro-plant', energy: -30,
+    short: '+30 energy',
+    description: 'Lots of clean power on one tile: 30 energy per tick (42 and 55 after upgrades). Needs road access.'
   },
   'waste-to-energy': {
-    name: 'Waste-to-Energy', emoji: '🔥', category: 'energy', cost: 150000, unlock: 'waste-to-energy', energy: 5,
+    name: 'Waste-to-Energy', emoji: '🔥', category: 'energy', cost: 60000, upkeep: 20, unlock: 'waste-to-energy', energy: 5,
     short: 'Burns waste for power',
-    description: 'Burns stored waste to produce energy. Expensive, but clears waste fast.'
+    description: 'Burns stored waste that you cannot recycle into energy. Clears waste fast, but recycling is better for sustainability.'
   },
 
   // ── Industry ────────────────────────────────────────
   'textile-factory': {
-    name: 'Textile Factory', emoji: '👕', category: 'industry', cost: 5000, unlock: 'textile-factory', energy: 5,
+    name: 'Textile Factory', emoji: '👕', category: 'industry', cost: 5000, upkeep: 5, unlock: 'textile-factory', energy: 5,
     short: 'Fabric → clothes',
-    description: 'Turns raw fabric into clothing, which sells automatically. Needs workers from nearby houses.'
+    description: 'Turns fabric into clothing (and sports gear after an upgrade). Needs 4 workers. Uses recycled fabric when you have it.'
   },
   'technology-factory': {
-    name: 'Tech Factory', emoji: '💻', category: 'industry', cost: 8000, unlock: 'technology-factory', energy: 8,
+    name: 'Tech Factory', emoji: '💻', category: 'industry', cost: 14000, upkeep: 10, unlock: 'technology-factory', energy: 8,
     short: 'Electronics → phones',
-    description: 'Turns electronics and metal into phones and laptops. Needs workers.'
+    description: 'Turns electronics and metal into phones and laptops. Needs 6 workers. Uses recycled electronics when you have them.'
   },
   'steel-factory': {
-    name: 'Steel Mill', emoji: '🏗️', category: 'industry', cost: 10000, unlock: 'steel-factory', energy: 10,
+    name: 'Steel Mill', emoji: '🏗️', category: 'industry', cost: 18000, upkeep: 12, unlock: 'steel-factory', energy: 10,
     short: 'Metal → steel',
-    description: 'Turns metal into steel beams and structures. Needs workers.'
+    description: 'Turns metal into steel beams and structures. Needs 8 workers. Uses recycled metal when you have it.'
   },
   'automotive-factory': {
-    name: 'Car Factory', emoji: '🚗', category: 'industry', cost: 15000, unlock: 'automotive-factory', energy: 12,
-    short: 'Builds e-bikes & cars',
-    description: 'Builds electric bikes and cars from metal, glass and electronics. Needs workers.'
+    name: 'Car Factory', emoji: '🚗', category: 'industry', cost: 30000, upkeep: 18, unlock: 'automotive-factory', energy: 12,
+    short: 'Steel → e-bikes & cars',
+    description: 'Builds electric bikes and cars from steel, plastic, glass and electronics. Needs 10 workers and a Steel Mill.'
   },
   'farming': {
-    name: 'Farm', emoji: '🌾', category: 'industry', cost: 8000, unlock: 'farming-area', energy: 2,
-    short: 'Fertilizer & compost',
-    description: 'Produces fertilizer and compost that sell automatically.'
+    name: 'Farm', emoji: '🌾', category: 'industry', cost: 7000, upkeep: 3, unlock: 'farming-area', energy: 2,
+    short: 'Organic waste → fertilizer',
+    description: 'Turns the organic waste your homes throw away into fertilizer and compost. Works slowly without organic waste.'
   },
 
   // ── Recycling & water ──────────────────────────────
   'recycling-center': {
-    name: 'Recycling Center', emoji: '♻️', category: 'waste', cost: 12000, unlock: 'recycling-center', energy: 8,
+    name: 'Recycling Center', emoji: '♻️', category: 'waste', cost: 12000, upkeep: 8, unlock: 'recycling-center', energy: 8,
     short: 'Waste → materials',
-    description: 'Collects waste from factories and turns it into recycled materials.'
+    description: 'Collects the waste piling up at factories, shops and homes and turns it into recycled materials your factories can use again.'
   },
   'mrf': {
-    name: 'Sorting Plant', emoji: '🧲', category: 'waste', cost: 35000, unlock: 'mrf', energy: 6,
-    short: 'Sorts mixed waste',
-    description: 'Material Recovery Facility: sorts stored waste into recyclables and compost.'
+    name: 'Sorting Plant', emoji: '🧲', category: 'waste', cost: 30000, upkeep: 15, unlock: 'mrf', energy: 6,
+    short: 'Sorts stored waste',
+    description: 'Material Recovery Facility: sorts stored waste into recycled materials and turns organic waste into compost.'
   },
   'water-treatment': {
-    name: 'Water Treatment', emoji: '🚰', category: 'waste', cost: 45000, unlock: 'water-treatment', energy: 7,
+    name: 'Water Treatment', emoji: '🚰', category: 'waste', cost: 30000, upkeep: 15, unlock: 'water-treatment', energy: 7,
     short: 'Wastewater → water',
-    description: 'Cleans wastewater so homes and factories keep getting fresh water.'
+    description: 'Your river only supplies a little fresh water. This plant cleans wastewater so a growing city does not run dry.'
   }
 };
+
+/**
+ * Running cost per tick of a building type
+ * @param {string} type
+ */
+export function getUpkeep(type) {
+  return BUILDINGS[type]?.upkeep ?? 0;
+}
 
 /** Tools that are not buildings */
 export const TOOLS = {
@@ -196,4 +205,4 @@ export function formatMoney(value) {
   return v.toLocaleString('en-US');
 }
 
-window.buildCatalog = { BUILDINGS, BUILD_CATEGORIES, TOOLS, getBuildingInfo, getBuildingName, getBuildCost, getUnlockLevel, isBuildingUnlocked, formatMoney };
+window.buildCatalog = { BUILDINGS, getUpkeep, BUILD_CATEGORIES, TOOLS, getBuildingInfo, getBuildingName, getBuildCost, getUnlockLevel, isBuildingUnlocked, formatMoney };

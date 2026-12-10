@@ -110,7 +110,8 @@ export class Factory extends Building {
 
     // Check worker availability
     const currentWorkers = this.jobs ? this.jobs.workers.length : 0;
-    let baseEfficiency = Math.min(1, 0.7 + (this.level - 1) * 0.1);
+    // 70% at level 1, +15% per upgrade (130% at level 5)
+    let baseEfficiency = 0.7 + (this.level - 1) * 0.15;
 
     if (currentWorkers < this.requiredWorkers) {
       // If no workers at all, factory stops completely
@@ -130,7 +131,7 @@ export class Factory extends Building {
       baseEfficiency = baseEfficiency * modeEffects.speed;
     }
 
-    return Math.min(1, baseEfficiency);
+    return Math.min(1.5, baseEfficiency);
   }
 
   /**
@@ -159,8 +160,8 @@ export class Factory extends Building {
    * @returns {number}
    */
   get maxWorkers() {
-    // Factories can employ more workers than required (for future expansion)
-    return this.requiredWorkers * 2; // Can employ up to 2x required workers
+    // A few extra hands are welcome (more jobs for the city), but do not speed things up
+    return Math.ceil(this.requiredWorkers * 1.5);
   }
 
   /**
@@ -190,6 +191,12 @@ export class Factory extends Building {
 
     // Consume resources
     window.resourceManager.consumeResources(recipe.inputs);
+
+    // Using recycled materials counts towards sustainability
+    const recycledUsed = Object.entries(recipe.inputs)
+      .filter(([resource]) => resource.startsWith('recycled-'))
+      .reduce((sum, [, amount]) => sum + amount, 0);
+    if (recycledUsed > 0) window.scoringSystem?.addRecycledUse?.(recycledUsed);
 
     return true;
   }
@@ -250,11 +257,16 @@ export class Factory extends Building {
         window.resourceManager.addResource(resource, amount);
       });
 
-      // Add waste
-      if (recipe.waste) {
-        Object.entries(recipe.waste).forEach(([wasteType, amount]) => {
-          window.resourceManager.addResource(wasteType, amount * this.wasteProduction / this.baseWasteProduction);
-        });
+      // Used water comes back as wastewater
+      if (recipe.inputs.water) {
+        window.resourceManager.addResource('wastewater', recipe.inputs.water * 0.8);
+      }
+
+      // Production waste piles up at the factory until a Recycling Center collects it
+      const wasteUnlocked = window.levelUnlocks?.isUnlocked('local-waste', window.gameState?.level ?? 1);
+      if (recipe.waste && wasteUnlocked && this.waste) {
+        const amount = Object.values(recipe.waste).reduce((sum, value) => sum + value, 0);
+        this.waste.produce(amount * this.wasteProductionMultiplier * (1 - (this.level - 1) * 0.05));
       }
     }
 
@@ -275,25 +287,21 @@ export class Factory extends Building {
    * Start automatic production - fill queue up to max queue size
    */
   startAutomaticProduction() {
-    // Maximum queue size (allow multiple products in queue)
-    const maxQueueSize = 5; // Allow up to 5 products in queue
+    // One product is made at a time; one more waits with its materials reserved
+    const maxQueueSize = 2;
 
-    // Fill queue up to max size
     while (this.productionQueue.length < maxQueueSize) {
       let added = false;
 
-      // Find first available recipe that we can produce
-      // Try recipes in order (Level 1 first, then Level 2, then Level 3)
-      // This ensures we always use the best available recipe for current factory level
-      const sortedRecipes = [...this.recipes].sort((a, b) => {
-        const levelA = a.requiredLevel || 1;
-        const levelB = b.requiredLevel || 1;
-        // Prefer recipes that match or are just below factory level
-        if (levelA <= this.level && levelB <= this.level) {
-          return levelB - levelA; // Higher level recipes first (if both available)
-        }
-        return levelA - levelB; // Lower level first
-      });
+      // Recycled recipes first (cheaper and cleaner), then the most valuable product.
+      // Alternate between products so one recipe does not eat all shared inputs.
+      const value = (recipe) => Object.entries(recipe.outputs)
+        .reduce((sum, [product, amount]) => sum + (window.market?.getProductPrice(product) || 0) * amount, 0) / recipe.duration;
+      const last = this.productionQueue[this.productionQueue.length - 1]?.recipe;
+      const sortedRecipes = [...this.recipes].sort((a, b) =>
+        (b.recycled ? 1 : 0) - (a.recycled ? 1 : 0) ||
+        (a === last ? 1 : 0) - (b === last ? 1 : 0) ||
+        value(b) - value(a));
 
       for (const recipe of sortedRecipes) {
         if (this.canProduce(recipe) && window.resourceManager && window.resourceManager.hasResources(recipe.inputs)) {
@@ -419,7 +427,8 @@ export class Factory extends Building {
     // Subclasses set their values after the base constructor ran, so sync them here
     this.power.required = this.energyConsumption;
     this.waste.wasteType = this.getWasteType();
-    this.waste.productionRate = this.wasteProduction;
+    // Factories only make waste when they actually produce something
+    this.waste.productionRate = 0;
 
     super.simulate(city);
 
@@ -454,14 +463,11 @@ export class Factory extends Building {
       // Process production with adjusted efficiency (only if both waste penalty and workers allow)
       // adjustedEfficiency will be 0 if no workers OR critical waste
       if (this.productionQueue.length > 0 && adjustedEfficiency > 0) {
-        for (let i = this.productionQueue.length - 1; i >= 0; i--) {
-          const job = this.productionQueue[i];
-          job.progress += adjustedEfficiency;
-
-          if (job.progress >= job.totalTime) {
-            this.completeProduction(job);
-            this.productionQueue.splice(i, 1);
-          }
+        const job = this.productionQueue[0];
+        job.progress += adjustedEfficiency;
+        if (job.progress >= job.totalTime) {
+          this.completeProduction(job);
+          this.productionQueue.shift();
         }
       }
 
@@ -469,16 +475,8 @@ export class Factory extends Building {
       // This ensures production continues even after leveling up
       if (adjustedEfficiency > 0) {
         this.startAutomaticProduction();
-        
-        // Water consumption & Wastewater generation during production
-        if (currentTick % 10 === 0 && window.resourceManager && this.currentWorkers > 0) {
-          const waterNeeded = this.currentWorkers * 1.0; // 1 water per worker per 10 ticks
-          if (window.resourceManager.getResource('water') >= waterNeeded) {
-            window.resourceManager.removeResource('water', waterNeeded);
-            window.resourceManager.addResource('wastewater', waterNeeded * 0.9);
-          }
-        }
       }
+
     }
 
     // Check for missing resources and update status icon (every tick for real-time updates)
@@ -499,30 +497,9 @@ export class Factory extends Building {
       return;
     }
 
-    let hasMissingResources = false;
-
-    // Check if any recipe that can be produced is missing resources
-    for (const recipe of this.recipes) {
-      if (this.canProduce(recipe)) {
-        // Check if resources are available for this recipe
-        if (!window.resourceManager.hasResources(recipe.inputs)) {
-          hasMissingResources = true;
-          break;
-        }
-      }
-    }
-
-    // Also check production queue - if queue has jobs but can't produce due to missing resources
-    if (!hasMissingResources && this.productionQueue.length > 0) {
-      // Check if we can actually produce the queued items
-      for (const job of this.productionQueue) {
-        const recipe = this.recipes.find(r => r.output === job.product);
-        if (recipe && !window.resourceManager.hasResources(recipe.inputs)) {
-          hasMissingResources = true;
-          break;
-        }
-      }
-    }
+    // Missing only when nothing is being made and no recipe can start
+    const hasMissingResources = this.productionQueue.length === 0 &&
+      !this.recipes.some((recipe) => this.canProduce(recipe) && window.resourceManager.hasResources(recipe.inputs));
 
     // Update status
     if (hasMissingResources) {
@@ -573,8 +550,8 @@ export class Factory extends Building {
       </span>
       <br>
       ${window.gameState && window.levelUnlocks && window.levelUnlocks.isUnlocked('local-waste', window.gameState.level) ? `
-      <span class="info-label">Waste Production </span>
-      <span class="info-value">${this.wasteProduction.toFixed(1)}/tick</span>
+      <span class="info-label">Waste </span>
+      <span class="info-value">~${(this.recipes[0]?.waste ? Object.values(this.recipes[0].waste)[0] : 1)} per product (less with recycled materials)</span>
       <br>
       ` : ''}
       <span class="info-label">Efficiency </span>
@@ -602,6 +579,7 @@ export class Factory extends Building {
       let missingResources = [];
 
       for (const recipe of this.recipes) {
+        if (recipe.recycled) continue; // optional recipes, not a problem when missing
         if (this.canProduce(recipe)) {
           canProduceAny = true;
           // Check if we have resources for this recipe

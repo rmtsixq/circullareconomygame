@@ -20,8 +20,8 @@ export default {
       maxWorkers: 2,
     },
     residents: {
-      // Max # of residents in a house
-      maxResidents: 3,
+      // Max # of residents in a house, by house level (1-3)
+      maxResidentsByLevel: [4, 6, 8],
       // Chance for a resident to move in
       residentMoveInChance: 0.5,
     },

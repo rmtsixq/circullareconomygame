@@ -2,51 +2,62 @@ import { Factory } from '../factory.js';
 import { BuildingType } from '../buildingType.js';
 
 /**
- * Technology Factory - Produces electronics and tech products
+ * Tech Factory - electronics into phones and laptops
+ * Every recipe also needs 2 water. A recipe marked `recycled` runs on
+ * recycled materials: cheaper, less waste, and it is preferred when available.
  */
 export class TechnologyFactory extends Factory {
   type = BuildingType.technologyFactory;
-  
+
   constructor(x = 0, y = 0) {
     super(x, y);
     this.energyConsumption = 8;
-    this.baseWasteProduction = 4; // Increased from 1.5
-    this.requiredWorkers = 15; // Minimum 15 workers needed
-    
-    // Define recipes
+    this.baseWasteProduction = 1;
+    this.requiredWorkers = 6;
+
     this.recipes = [
       {
-        id: 'electronics-basic',
-        name: 'Basic Electronics',
-        inputs: { 'raw-electronics': 2, 'raw-metal': 1 },
+        id: 'smartphone',
+        name: 'Smartphone',
+        inputs: { 'raw-electronics': 2, 'raw-metal': 1, 'water': 2 },
         outputs: { 'smartphone': 1 },
         waste: { 'e-waste': 1 },
-        duration: 3, // reduced from 6
+        duration: 3,
         requiredLevel: 1
       },
       {
-        id: 'electronics-advanced',
-        name: 'Advanced Electronics',
-        inputs: { 'raw-electronics': 3, 'raw-metal': 2, 'raw-plastic': 1 },
+        id: 'smartphone-recycled',
+        name: 'Smartphone (recycled electronics)',
+        inputs: { 'recycled-electronics': 2, 'raw-metal': 1, 'water': 2 },
+        outputs: { 'smartphone': 1 },
+        waste: { 'e-waste': 0.5 },
+        duration: 3,
+        requiredLevel: 1,
+        recycled: true
+      },
+      {
+        id: 'laptop',
+        name: 'Laptop',
+        inputs: { 'raw-electronics': 3, 'raw-metal': 2, 'raw-plastic': 1, 'water': 2 },
         outputs: { 'laptop': 1 },
         waste: { 'e-waste': 1.5 },
-        duration: 5, // reduced from 10
+        duration: 5,
         requiredLevel: 2
       },
       {
-        id: 'smart-device',
-        name: 'Smart Device',
-        inputs: { 'raw-electronics': 4, 'raw-metal': 2, 'recycled-plastic': 1 },
-        outputs: { 'smartphone': 1 },
-        waste: { 'e-waste': 0.8 },
-        duration: 6, // reduced from 15
-        requiredLevel: 3
+        id: 'laptop-recycled',
+        name: 'Laptop (recycled parts)',
+        inputs: { 'recycled-electronics': 3, 'raw-metal': 2, 'recycled-plastic': 1, 'water': 2 },
+        outputs: { 'laptop': 1 },
+        waste: { 'e-waste': 0.7 },
+        duration: 5,
+        requiredLevel: 2,
+        recycled: true
       }
     ];
   }
 
   getBaseCost() {
-    return 8000;
+    return window.buildCatalog?.getBuildCost(this.type) || 14000;
   }
 }
-

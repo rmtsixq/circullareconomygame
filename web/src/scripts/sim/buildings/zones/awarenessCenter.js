@@ -27,7 +27,7 @@ export class AwarenessCenter extends Building {
   }
 
   getBaseCost() {
-    return 40000;
+    return window.buildCatalog?.getBuildCost(this.type) || 40000;
   }
 
   simulate(city, currentTick) {
@@ -53,8 +53,7 @@ export class AwarenessCenter extends Building {
   }
 
   getUpgradeCost() {
-    const costs = { 1: 40000, 2: 60000 };
-    return costs[this.level] || 0;
+    return this.level >= this.maxLevel ? 0 : Math.floor(this.getBaseCost() * 0.8 * this.level);
   }
 
   /**

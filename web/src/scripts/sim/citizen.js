@@ -24,7 +24,11 @@ export class Citizen {
      * Age of the citizen in years
      * @type {number}
      */
-    this.age = 1 + Math.floor(100 * Math.random());
+    // ~20% children, ~66% working age, ~14% retired
+    const roll = Math.random();
+    this.age = roll < 0.2 ? 1 + Math.floor(15 * Math.random())
+      : roll < 0.86 ? 16 + Math.floor(49 * Math.random())
+      : 65 + Math.floor(25 * Math.random());
 
     /**
      * The current state of the citizen

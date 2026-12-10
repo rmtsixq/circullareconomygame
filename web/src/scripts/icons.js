@@ -124,8 +124,25 @@ function injectSprite() {
   document.body.prepend(holder.firstChild);
 }
 
-/** SVG markup for an icon */
+/** Painted icons (Cozy UI style) that replace the line icons where available */
+const ART = {
+  coin: 'coin', bolt: 'energy', people: 'people', star: 'level', smile: 'wellbeing', education: 'education',
+  heart: 'health', leaf: 'sustainability', recycle: 'cat-recycling', factory: 'cat-industry', pointer: 'inspect',
+  crane: 'build', road: 'road', trash: 'demolish', bin: 'cat-recycling', pause: 'pause', play: 'play', menu: 'menu',
+  close: 'close', error: 'close', 'rotate-left': 'rotate-left', 'rotate-right': 'rotate-right', plus: 'zoom-in',
+  minus: 'zoom-out', home: 'home', house: 'cat-city', box: 'storage', cart: 'market', shop: 'market',
+  bricks: 'materials', target: 'goals', chart: 'scores', trend: 'statistics', columns: 'policies', save: 'save',
+  folder: 'load', map: 'scenarios', help: 'help', question: 'help', 'check-circle': 'check', check: 'check',
+  warning: 'warning', info: 'info', lock: 'lock', sun: 'sun', water: 'water', bulb: 'bulb', trophy: 'trophy',
+  book: 'tutorial', sparkle: 'level', globe: 'sustainability', wind: 'energy', flame: 'energy', plug: 'energy',
+  tree: 'sustainability', megaphone: 'help', hospital: 'health', gear: 'build', truck: 'materials', hand: 'inspect'
+};
+
+/** Icon markup: a painted icon when one exists, otherwise the line icon */
 export function icon(name, cls = '') {
+  if (ART[name]) {
+    return `<img class="icon icon-img ${cls}" src="/ui/icons/${ART[name]}.webp" alt="" draggable="false">`;
+  }
   if (!P[name]) return '';
   return `<svg class="icon ${cls}" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
 }
@@ -198,8 +215,19 @@ function convertTree(root) {
 
 let observer = null;
 
+/** Swap line icons written into the HTML for their painted versions */
+function upgradeStaticIcons(root = document) {
+  root.querySelectorAll?.('svg.icon').forEach((svg) => {
+    const name = svg.querySelector('use')?.getAttribute('href')?.replace('#i-', '');
+    if (!name || !ART[name]) return;
+    const extra = [...svg.classList].filter((c) => c !== 'icon').join(' ');
+    svg.outerHTML = icon(name, extra);
+  });
+}
+
 export function startIconSystem() {
   injectSprite();
+  upgradeStaticIcons();
   convertTree(document.body);
   if (observer) return;
   observer = new MutationObserver((records) => {

@@ -118,7 +118,7 @@ export class WasteToEnergyPlant extends Building {
    */
   getUpgradeCost() {
     // Very expensive upgrades
-    return Math.floor(this.getBaseCost() * Math.pow(2.0, this.level));
+    return Math.floor(this.getBaseCost() * this.level);
   }
 
   /**
@@ -126,7 +126,7 @@ export class WasteToEnergyPlant extends Building {
    * @returns {number}
    */
   getBaseCost() {
-    return 150000; // Very expensive - 150k base cost
+    return window.buildCatalog?.getBuildCost(this.type) || 150000;
   }
 
   /**
